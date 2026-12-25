@@ -1,9 +1,9 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { parseCommand, Cooldowns, executeCommand, isStaffPrefix } = require('../src/commands')
+const { parseCommand, Cooldowns, executeCommand, isStaffPrefix, promotionPlan } = require('../src/commands')
 const { normalizePlayer } = require('../src/hypixel')
 const { formatGame, discordToMinecraft, minecraftToDiscord } = require('../src/format')
-const { parseGuildChat, parseGuildChatPrefix, parseDirectMessage, parseOnlineSystemMessage, detectGuildMembership, updateOnlineState, syncGuildMembers } = require('../src/notifications')
+const { parseGuildChat, parseGuildChatPrefix, parseDirectMessage, parseGuildMemberData, parseOnlineSystemMessage, detectGuildMembership, updateOnlineState, syncGuildMembers } = require('../src/notifications')
 const { MockMinecraftAdapter, MinecraftAdapter } = require('../src/minecraft')
 const { UrchinApi } = require('../src/urchin')
 const { openDatabase } = require('../src/db')
@@ -17,6 +17,7 @@ test('parses commands and aliases', () => {
   assert.deepEqual(parseCommand('!1s Ninja'), { command: 'bedwars_solos', args: ['Ninja'] })
   assert.deepEqual(parseCommand('!4v4 Ninja'), { command: 'bedwars_fourVsFour', args: ['Ninja'] })
   assert.deepEqual(parseCommand('!dbw Ninja'), { command: 'bedwars_daily', args: ['Ninja'] })
+  assert.deepEqual(parseCommand('!promote Ninja'), { command: 'promote', args: ['Ninja'] })
   assert.deepEqual(parseCommand('!say /l bw'), { command: 'say', args: ['/l', 'bw'] })
   assert.equal(parseCommand('hello'), null)
 })
@@ -24,6 +25,13 @@ test('recognizes guild staff and GM prefixes', () => {
   assert.equal(isStaffPrefix('[MVP++] [GM]'), true)
   assert.equal(isStaffPrefix('[S]'), true)
   assert.equal(isStaffPrefix('[MVP++]'), false)
+})
+test('plans sequential guild promotions from weekly GEXP', () => {
+  assert.deepEqual(promotionPlan('Coal', 49999), [])
+  assert.deepEqual(promotionPlan('Coal', 50000), ['Iron'])
+  assert.deepEqual(promotionPlan('Coal', 100000), ['Iron', 'Diamond'])
+  assert.deepEqual(promotionPlan('Iron', 150000), ['Diamond', 'Ruby'])
+  assert.deepEqual(promotionPlan('Diamond', 150000), ['Ruby'])
 })
 test('cooldowns are per player and command', () => {
   const c = new Cooldowns(5000)
@@ -188,6 +196,20 @@ test('includes GM and S suffixes in guild chat prefixes', () => {
   assert.equal(parseGuildChatPrefix('Guild > [MVP++] Ninja [GM]: !say hi'), '[MVP++] [GM]')
   assert.equal(parseGuildChatPrefix('Guild > [VIP] Ninja [S]: !say hi'), '[VIP] [S]')
   assert.equal(parseGuildChatPrefix('Guild > [VIP] Ninja [C]: !say hi'), '[VIP]')
+})
+test('parses guild member rank and seven-day GEXP', () => {
+  assert.deepEqual(parseGuildMemberData([
+    'Rank: Coal',
+    'Guild Exp Contributions:',
+    'Today: 10,000 Guild Experience',
+    'Dec 24 2026: 20,000 Guild Experience',
+    'Dec 23 2026: 30,000 Guild Experience',
+    'Dec 22 2026: 40,000 Guild Experience',
+    'Dec 21 2026: 50,000 Guild Experience',
+    'Dec 20 2026: 60,000 Guild Experience',
+    'Dec 19 2026: 70,000 Guild Experience',
+    'Dec 18 2026: 80,000 Guild Experience'
+  ]), { rank: 'Coal', weeklyGexp: 280000 })
 })
 test('parses direct messages and routes commands through /r', async () => {
   assert.deepEqual(parseDirectMessage('From [MVP+] Ninja: !bw'), { username: 'Ninja', message: '!bw' })

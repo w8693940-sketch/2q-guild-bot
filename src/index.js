@@ -7,7 +7,7 @@ const { HypixelApi } = require('./hypixel')
 const { UrchinApi } = require('./urchin')
 const { MinecraftAdapter } = require('./minecraft')
 const { createDiscord } = require('./discord')
-const { Cooldowns, executeCommand, isStaffPrefix } = require('./commands')
+const { Cooldowns, executeCommand, isStaffPrefix, promotionPlan } = require('./commands')
 const { syncGuildMembers, updateOnlineState } = require('./notifications')
 
 const db = openDatabase(config.databasePath)
@@ -29,6 +29,24 @@ if (config.minecraftEnabled && config.minecraftUsername) {
       minecraft.sendGuild(config.messages[event.online ? 'onlineJoin' : 'onlineLeave'].replaceAll('{player}', event.username))
     },
     onCommand: async (parsed, sender, reply, prefix) => {
+      if (parsed.command === 'promote') {
+        if (!isStaffPrefix(prefix)) return reply('Only guild staff or GM can use !promote.')
+        const target = parsed.args[0] || sender
+        try {
+          const member = await minecraft.requestGuildMember(target)
+          const ranks = promotionPlan(member.rank, member.weeklyGexp)
+          if (!ranks.length) return reply(`${target} has ${member.weeklyGexp.toLocaleString('en-US')} Weekly GEXP; no promotion is due.`)
+          for (const rank of ranks) {
+            if (!minecraft.sendCommand(`/g promote ${target}`)) return reply(`Could not promote ${target}.`)
+            reply(`Promoted to ${rank}, Weekly GEXP: ${member.weeklyGexp.toLocaleString('en-US')}`)
+            await new Promise(resolve => setTimeout(resolve, 800))
+          }
+        } catch (error) {
+          logger.warn(`Guild promotion failed for ${target}`, error)
+          reply(error.message || 'Could not promote that guild member.')
+        }
+        return
+      }
       if (parsed.command === 'say') {
         if (!isStaffPrefix(prefix)) return reply('Only guild staff or GM can use !say.')
         const text = parsed.args.join(' ').trim()

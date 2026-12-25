@@ -6,7 +6,7 @@ const aliases = {
   dbw: 'bedwars_daily', wbw: 'bedwars_weekly', mbw: 'bedwars_monthly', ybw: 'bedwars_yearly',
   sw: 'skywars', skywars: 'skywars', duels: 'duels', stats: 'stats', level: 'level',
   compare: 'compare', top: 'top', tags: 'tags', nw: 'networth', networth: 'networth',
-  sb: 'skyblock', skyblock: 'skyblock', ranks: 'ranks', say: 'say', help: 'help'
+  sb: 'skyblock', skyblock: 'skyblock', ranks: 'ranks', say: 'say', promote: 'promote', help: 'help'
 }
 function parseCommand(message) {
   const text = String(message).trim()
@@ -27,9 +27,20 @@ class Cooldowns {
     return { allowed: true, remainingMs: 0 }
   }
 }
-const HELP = '!bedwars [player], !bw [player], !1s [player], !2s [player], !3s [player], !4s [player], !4v4 [player], !dbw [player], !wbw [player], !mbw [player], !ybw [player], !skywars [player], !sw [player], !duels [player], !stats [player], !level [player], !nw [player], !sb [player], !ranks, !say <text or /command>, !tags [player], !compare player1 player2, !top bedwars|skywars, !help'
+const HELP = '!bedwars [player], !bw [player], !1s [player], !2s [player], !3s [player], !4s [player], !4v4 [player], !dbw [player], !wbw [player], !mbw [player], !ybw [player], !skywars [player], !sw [player], !duels [player], !stats [player], !level [player], !nw [player], !sb [player], !ranks, !say <text or /command>, !promote [player], !tags [player], !compare player1 player2, !top bedwars|skywars, !help'
 function isStaffPrefix(prefix) {
   return /\[(?:GM|S)\]/i.test(String(prefix || ''))
+}
+function promotionPlan(rank, weeklyGexp) {
+  const current = String(rank || '').trim().toLowerCase()
+  const gexp = Number(weeklyGexp)
+  if (!Number.isFinite(gexp)) return []
+  const thresholds = {
+    coal: [['Iron', 50000], ['Diamond', 100000], ['Ruby', 150000]],
+    iron: [['Diamond', 100000], ['Ruby', 150000]],
+    diamond: [['Ruby', 150000]]
+  }
+  return (thresholds[current] || []).filter(([, threshold]) => gexp >= threshold).map(([name]) => name)
 }
 async function getUrchinContext(player, urchin) {
   if (!urchin?.getTags) return { displayName: null, tag: null }
@@ -75,4 +86,4 @@ async function executeCommand(parsed, sender, api, urchin) {
   const tag = parsed.command === 'bedwars' ? context.tag : null
   return formatGame(await api.getPlayer(playerName), bedwarsMode ? 'bedwars' : game, bedwarsMode, tag, context.displayName)
 }
-module.exports = { parseCommand, Cooldowns, executeCommand, isStaffPrefix, HELP }
+module.exports = { parseCommand, Cooldowns, executeCommand, isStaffPrefix, promotionPlan, HELP }

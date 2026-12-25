@@ -17,6 +17,18 @@ function parseDirectMessage(text) {
   const match = clean.match(/^From\s+(?:\[[^\]]+\]\s*)*([A-Za-z0-9_]{1,16})(?:\s*\[[^\]]+\])?:\s*(.*)$/)
   return match ? { username: match[1], message: match[2] } : null
 }
+function parseGuildMemberData(lines) {
+  const cleanLines = lines.map(line => stripFormatting(line))
+  const rankLine = cleanLines.find(line => /^Rank:\s*/i.test(line))
+  const rank = rankLine?.replace(/^Rank:\s*/i, '').trim()
+  const gexpLines = cleanLines.filter(line => /^(?:Today|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+\d{1,2}\s+\d{4}):\s*[\d,]+\s+Guild (?:Exp(?:erience)?)/i.test(line))
+  const weeklyGexp = gexpLines.slice(0, 7).reduce((total, line) => {
+    const match = line.match(/:\s*([\d,]+)\s+Guild (?:Exp(?:erience)?)/i)
+    return total + (match ? Number(match[1].replaceAll(',', '')) : 0)
+  }, 0)
+  if (!rank || !gexpLines.length) return null
+  return { rank, weeklyGexp }
+}
 function parseOnlineSystemMessage(text) {
   const clean = stripFormatting(text)
   const match = clean.match(/^(?:Guild|G)\s*>\s*(?:\[[^\]]+\]\s*)?([A-Za-z0-9_]{1,16}) (is now online|joined Hypixel|joined the server|joined|logged in|went offline|left Hypixel|left the server|left|logged out)[.!]?$/i)
@@ -57,4 +69,4 @@ function updateOnlineState(db, username, online, now = Date.now()) {
   db.prepare('INSERT OR REPLACE INTO online_state(username, online, changed_at) VALUES (?, ?, ?)').run(username, online ? 1 : 0, now)
   return true
 }
-module.exports = { parseGuildChat, parseGuildChatPrefix, parseDirectMessage, parseOnlineSystemMessage, detectGuildMembership, syncGuildMembers, updateOnlineState }
+module.exports = { parseGuildChat, parseGuildChatPrefix, parseDirectMessage, parseGuildMemberData, parseOnlineSystemMessage, detectGuildMembership, syncGuildMembers, updateOnlineState }
