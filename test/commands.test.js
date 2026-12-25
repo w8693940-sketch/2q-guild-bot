@@ -17,7 +17,7 @@ test('parses commands and aliases', () => {
   assert.deepEqual(parseCommand('!1s Ninja'), { command: 'bedwars_solos', args: ['Ninja'] })
   assert.deepEqual(parseCommand('!4v4 Ninja'), { command: 'bedwars_fourVsFour', args: ['Ninja'] })
   assert.deepEqual(parseCommand('!dbw Ninja'), { command: 'bedwars_daily', args: ['Ninja'] })
-  assert.deepEqual(parseCommand('!promote Ninja'), { command: 'promote', args: ['Ninja'] })
+  assert.deepEqual(parseCommand('!promote'), { command: 'promote', args: [] })
   assert.deepEqual(parseCommand('!say /l bw'), { command: 'say', args: ['/l', 'bw'] })
   assert.equal(parseCommand('hello'), null)
 })
@@ -32,6 +32,7 @@ test('plans sequential guild promotions from weekly GEXP', () => {
   assert.deepEqual(promotionPlan('Coal', 100000), ['Iron', 'Diamond'])
   assert.deepEqual(promotionPlan('Iron', 150000), ['Diamond', 'Ruby'])
   assert.deepEqual(promotionPlan('Diamond', 150000), ['Ruby'])
+  assert.deepEqual(promotionPlan('[C]', 100000), ['Iron', 'Diamond'])
 })
 test('cooldowns are per player and command', () => {
   const c = new Cooldowns(5000)

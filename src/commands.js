@@ -27,12 +27,13 @@ class Cooldowns {
     return { allowed: true, remainingMs: 0 }
   }
 }
-const HELP = '!bedwars [player], !bw [player], !1s [player], !2s [player], !3s [player], !4s [player], !4v4 [player], !dbw [player], !wbw [player], !mbw [player], !ybw [player], !skywars [player], !sw [player], !duels [player], !stats [player], !level [player], !nw [player], !sb [player], !ranks, !say <text or /command>, !promote [player], !tags [player], !compare player1 player2, !top bedwars|skywars, !help'
+const HELP = '!bedwars [player], !bw [player], !1s [player], !2s [player], !3s [player], !4s [player], !4v4 [player], !dbw [player], !wbw [player], !mbw [player], !ybw [player], !skywars [player], !sw [player], !duels [player], !stats [player], !level [player], !nw [player], !sb [player], !ranks, !say <text or /command>, !promote, !tags [player], !compare player1 player2, !top bedwars|skywars, !help'
 function isStaffPrefix(prefix) {
   return /\[(?:GM|S)\]/i.test(String(prefix || ''))
 }
 function promotionPlan(rank, weeklyGexp) {
-  const current = String(rank || '').trim().toLowerCase()
+  const rawRank = String(rank || '').trim().toLowerCase()
+  const current = { c: 'coal', i: 'iron', d: 'diamond', r: 'ruby' }[rawRank.replace(/[\[\]]/g, '')] || rawRank
   const gexp = Number(weeklyGexp)
   if (!Number.isFinite(gexp)) return []
   const thresholds = {

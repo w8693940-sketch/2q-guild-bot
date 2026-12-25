@@ -31,11 +31,11 @@ if (config.minecraftEnabled && config.minecraftUsername) {
     onCommand: async (parsed, sender, reply, prefix) => {
       if (parsed.command === 'promote') {
         if (!isStaffPrefix(prefix)) return reply('Only guild staff or GM can use !promote.')
-        const target = parsed.args[0] || sender
+        const target = sender
         try {
           const member = await minecraft.requestGuildMember(target)
           const ranks = promotionPlan(member.rank, member.weeklyGexp)
-          if (!ranks.length) return reply(`${target} has ${member.weeklyGexp.toLocaleString('en-US')} Weekly GEXP; no promotion is due.`)
+          if (!ranks.length) return reply(`Weekly GEXP not enough for promotion, Weekly GEXP: ${member.weeklyGexp.toLocaleString('en-US')}`)
           for (const rank of ranks) {
             if (!minecraft.sendCommand(`/g promote ${target}`)) return reply(`Could not promote ${target}.`)
             reply(`Promoted to ${rank}, Weekly GEXP: ${member.weeklyGexp.toLocaleString('en-US')}`)
