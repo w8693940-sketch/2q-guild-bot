@@ -41,7 +41,7 @@ if (config.minecraftEnabled && config.minecraftUsername) {
           for (const rank of ranks) {
             if (!minecraft.sendCommand(`/g promote ${target}`)) return reply(`Could not promote ${target}.`)
             reply(`Promoted to ${rank}, Weekly GEXP: ${member.weeklyGexp.toLocaleString('en-US')}`)
-            await new Promise(resolve => setTimeout(resolve, 800))
+            await new Promise(resolve => setTimeout(resolve, 1500))
           }
         } catch (error) {
           logger.warn(`Guild promotion failed for ${target}`, error)
