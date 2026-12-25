@@ -6,15 +6,17 @@ const { parseCommand } = require('./commands')
 const { parseGuildChat, parseGuildChatPrefix, parseDirectMessage, parseGuildMemberData, parseOnlineSystemMessage } = require('./notifications')
 const { cleanChat } = require('./format')
 const { readAuthSettings } = require('./minecraft-auth-cache')
+const { hydrateAuthCache, persistAuthCache } = require('./auth-cache-store')
 
 class MinecraftAdapter extends EventEmitter {
-  constructor(config, handlers) { super(); this.config = config; this.handlers = handlers; this.bot = null; this.connected = false; this.stopping = false; this.retry = 0; this.timer = null; this.lastBotMessages = new Set(); this.pendingGuildOnline = null; this.pendingGuildMember = null; this.lobbyAdInterval = null; this.lobbyAdTimeout = null; this.recentJoinRequests = new Map(); this.recruitmentAdIndex = 0 }
-  start() { this.stopping = false; this.connect() }
-  connect() {
+  constructor(config, handlers) { super(); this.config = config; this.handlers = handlers; this.bot = null; this.connected = false; this.stopping = false; this.retry = 0; this.timer = null; this.lastBotMessages = new Set(); this.pendingGuildOnline = null; this.pendingGuildMember = null; this.lobbyAdInterval = null; this.lobbyAdTimeout = null; this.authSyncTimer = null; this.recentJoinRequests = new Map(); this.recruitmentAdIndex = 0 }
+  start() { this.stopping = false; this.connect().catch(error => this.scheduleReconnect(error)) }
+  async connect() {
     if (this.stopping) return
     fs.mkdirSync(this.config.authCacheDir, { recursive: true })
     try {
       const authUsername = this.config.minecraftAuthUsername || this.config.minecraftUsername
+      await hydrateAuthCache(this.config.database, this.config.authCacheDir, authUsername)
       const importedAuth = readAuthSettings(this.config.authCacheDir, authUsername)
       const authTitle = this.config.minecraftAuthTitle || importedAuth?.authTitle
       const authFlow = this.config.minecraftAuthFlow || importedAuth?.flow
@@ -35,16 +37,25 @@ class MinecraftAdapter extends EventEmitter {
       }
       this.bot = mineflayer.createBot(options)
     } catch (error) { return this.scheduleReconnect(error) }
-    this.bot.once('login', () => {
+    this.bot.once('login', async () => {
       this.retry = 0
       this.connected = true
       logger.info('Minecraft authenticated and connected')
+      await this.syncAuthCache()
+      clearInterval(this.authSyncTimer)
+      this.authSyncTimer = setInterval(() => this.syncAuthCache(), 300000)
+      this.authSyncTimer.unref?.()
       this.startLobbyAdLoop()
     })
     this.bot.on('messagestr', (message) => this.onMessage(message))
     this.bot.on('kicked', reason => logger.warn(`Minecraft kicked: ${String(reason).slice(0, 180)}`))
     this.bot.on('error', error => logger.warn('Minecraft connection error', error))
-    this.bot.on('end', reason => { this.connected = false; this.stopLobbyAdLoop(); logger.warn(`Minecraft disconnected${reason ? `: ${String(reason).slice(0, 120)}` : ''}`); this.scheduleReconnect() })
+    this.bot.on('end', reason => { this.connected = false; clearInterval(this.authSyncTimer); this.authSyncTimer = null; this.stopLobbyAdLoop(); logger.warn(`Minecraft disconnected${reason ? `: ${String(reason).slice(0, 120)}` : ''}`); this.scheduleReconnect() })
+  }
+  async syncAuthCache() {
+    const authUsername = this.config.minecraftAuthUsername || this.config.minecraftUsername
+    try { await persistAuthCache(this.config.database, this.config.authCacheDir, authUsername) }
+    catch (error) { logger.warn('Could not persist Minecraft authentication cache', error) }
   }
   async onMessage(message) {
     this.pendingGuildOnline?.capture(message)
@@ -259,7 +270,7 @@ class MinecraftAdapter extends EventEmitter {
     logger.info(`Minecraft reconnect scheduled in ${Math.round(delay / 1000)}s`)
     this.timer = setTimeout(() => { this.timer = null; this.connect() }, delay)
   }
-  stop() { this.stopping = true; clearTimeout(this.timer); this.stopLobbyAdLoop(); this.bot?.quit('Shutting down'); this.connected = false }
+  stop() { this.stopping = true; clearTimeout(this.timer); clearInterval(this.authSyncTimer); this.authSyncTimer = null; this.stopLobbyAdLoop(); this.bot?.quit('Shutting down'); this.connected = false }
 }
 
 function randomBetween(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min }

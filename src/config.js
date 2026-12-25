@@ -28,6 +28,8 @@ const config = {
   guildId: process.env.GUILD_ID,
   port: Number(process.env.PORT || 3000),
   logLevel: process.env.LOG_LEVEL || 'info',
+  databaseUrl: process.env.DATABASE_URL,
+  databaseUrlUnpooled: process.env.DATABASE_URL_UNPOOLED,
   databasePath: path.resolve(process.env.DATABASE_PATH || './data/bot.sqlite'),
   authCacheDir: path.resolve(process.env.AUTH_CACHE_DIR || './auth'),
   minecraftHost: process.env.MINECRAFT_HOST || 'mc.hypixel.net',

@@ -47,7 +47,7 @@ function createDiscord(config, { api, minecraft, status, db }) {
         if (interaction.user.id !== ownerId) return interaction.reply({ content: 'Only the person who ran this stats command can change its mode.', ephemeral: true })
         await interaction.deferUpdate()
         const player = await api.getPlayer(uuid)
-        return interaction.editReply(await statsPayload(player, 'bedwars', interaction.values[0], ownerId, getUserTheme(db, ownerId)))
+        return interaction.editReply(await statsPayload(player, 'bedwars', interaction.values[0], ownerId, await getUserTheme(db, ownerId)))
       }
       if (interaction.isStringSelectMenu() && interaction.customId.startsWith('themes:select:')) {
         const ownerId = interaction.customId.split(':')[2]
@@ -55,7 +55,11 @@ function createDiscord(config, { api, minecraft, status, db }) {
         if (!await canUseThemes(interaction)) return interaction.update({ content: 'Stat card themes are available to server boosters and staff.', embeds: [], components: [] })
         const theme = interaction.values[0]
         if (!CARD_THEMES[theme]) return interaction.reply({ content: 'That theme is not available.', ephemeral: true })
-        db.prepare('INSERT OR REPLACE INTO settings(key, value) VALUES (?, ?)').run(`stats_theme:${ownerId}`, theme)
+        await db.run(
+          `INSERT INTO settings(key, value) VALUES ($1, $2)
+           ON CONFLICT(key) DO UPDATE SET value = EXCLUDED.value`,
+          [`stats_theme:${ownerId}`, theme]
+        )
         return interaction.update(themeMenuPayload(ownerId, theme, `saved **${CARD_THEMES[theme].label}**. your future stat cards will use it.`))
       }
       if (interaction.isButton() && interaction.customId === 'guild-verify:open') {
@@ -81,7 +85,7 @@ function createDiscord(config, { api, minecraft, status, db }) {
       }
       if (name === 'themes') {
         if (!await canUseThemes(interaction)) return interaction.editReply('Stat card themes are available to server boosters and staff.')
-        const currentTheme = getUserTheme(db, interaction.user.id)
+        const currentTheme = await getUserTheme(db, interaction.user.id)
         return interaction.editReply(themeMenuPayload(interaction.user.id, currentTheme))
       }
       if (name === 'top') return interaction.editReply('Leaderboards are not available through the official Hypixel public API.')
@@ -97,7 +101,7 @@ function createDiscord(config, { api, minecraft, status, db }) {
       const game = name === 'level' ? 'stats' : name
       const player = await api.getPlayer(interaction.options.getString('player'))
       if (game === 'bedwars' && !player.bedwars.available) return interaction.editReply(`${player.username} has no BedWars stats yet.`)
-      return interaction.editReply(await statsPayload(player, game, 'overall', interaction.user.id, getUserTheme(db, interaction.user.id)))
+      return interaction.editReply(await statsPayload(player, game, 'overall', interaction.user.id, await getUserTheme(db, interaction.user.id)))
     } catch (error) {
       const message = friendlyStatsError(error)
       if (interaction.deferred || interaction.replied) return interaction.editReply(message)
@@ -131,8 +135,8 @@ async function statsPayload(player, game, mode, ownerId, theme = 'midnight') {
   return { files, components: [new ActionRowBuilder().addComponents(modeMenu)] }
 }
 
-function getUserTheme(db, userId) {
-  const value = db?.prepare('SELECT value FROM settings WHERE key = ?').get(`stats_theme:${userId}`)?.value
+async function getUserTheme(db, userId) {
+  const value = (await db?.get('SELECT value FROM settings WHERE key = $1', [`stats_theme:${userId}`]))?.value
   return CARD_THEMES[value] ? value : 'midnight'
 }
 
@@ -175,8 +179,8 @@ async function ensureVerifyPanel(client, config, db) {
   if (!channel?.isTextBased()) throw new Error('Verification channel is missing or not text based')
   const key = `verify_panel_v2:${config.verifyChannelId}`
   const legacyKey = `verify_panel:${config.verifyChannelId}`
-  const oldId = db.prepare('SELECT value FROM settings WHERE key = ?').get(legacyKey)?.value
-  const panelId = db.prepare('SELECT value FROM settings WHERE key = ?').get(key)?.value
+  const oldId = (await db.get('SELECT value FROM settings WHERE key = $1', [legacyKey]))?.value
+  const panelId = (await db.get('SELECT value FROM settings WHERE key = $1', [key]))?.value
   const embed = new EmbedBuilder()
     .setColor(0x54d6a5)
     .setTitle('verify your hypixel guild account')
@@ -192,7 +196,11 @@ async function ensureVerifyPanel(client, config, db) {
     }
   }
   const message = await channel.send({ embeds: [embed], components })
-  db.prepare('INSERT OR REPLACE INTO settings(key, value) VALUES (?, ?)').run(key, message.id)
+  await db.run(
+    `INSERT INTO settings(key, value) VALUES ($1, $2)
+     ON CONFLICT(key) DO UPDATE SET value = EXCLUDED.value`,
+    [key, message.id]
+  )
   if (oldId && oldId !== message.id) {
     const oldPanel = await channel.messages.fetch(oldId).catch(() => null)
     if (oldPanel) {
@@ -239,18 +247,20 @@ async function handleVerificationMessage({ username, message, api, config, db, c
   removeVerificationCode(code, pendingVerificationCodes, pendingVerificationUsers)
   try {
     const profile = await api.getVerificationData(username)
-    const existing = db.prepare('SELECT discord_user_id FROM verified_accounts WHERE minecraft_uuid = ?').get(profile.uuid)
+    const existing = await db.get('SELECT discord_user_id FROM verified_accounts WHERE minecraft_uuid = $1', [profile.uuid])
     if (existing && existing.discord_user_id !== pending.userId) {
       await updateVerificationReply(pending.interaction, `**${profile.username}** is already linked to another Discord account. Ask a server admin to resolve that link.`)
       return true
     }
     try {
-      db.prepare(`INSERT INTO verified_accounts(discord_user_id, minecraft_uuid, minecraft_username, verified_at)
-        VALUES (?, ?, ?, ?)
-        ON CONFLICT(discord_user_id) DO UPDATE SET minecraft_uuid = excluded.minecraft_uuid, minecraft_username = excluded.minecraft_username, verified_at = excluded.verified_at`)
-        .run(pending.userId, profile.uuid, profile.username, Date.now())
+      await db.run(
+        `INSERT INTO verified_accounts(discord_user_id, minecraft_uuid, minecraft_username, verified_at)
+        VALUES ($1, $2, $3, $4)
+        ON CONFLICT(discord_user_id) DO UPDATE SET minecraft_uuid = excluded.minecraft_uuid, minecraft_username = excluded.minecraft_username, verified_at = excluded.verified_at`,
+        [pending.userId, profile.uuid, profile.username, Date.now()]
+      )
     } catch (error) {
-      if (/unique constraint/i.test(String(error.message))) {
+      if (error.code === '23505' || /unique constraint/i.test(String(error.message))) {
         await updateVerificationReply(pending.interaction, 'That Minecraft account is already linked to another Discord account. Ask a server admin to resolve that link.')
         return true
       }

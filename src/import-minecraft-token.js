@@ -4,6 +4,8 @@ const path = require('node:path')
 const readline = require('node:readline')
 const config = require('./config')
 const { writeAuthToken, exchangeMsalRefreshToken, exchangeLiveRefreshToken, extractAuthToken } = require('./minecraft-auth-cache')
+const { openDatabase } = require('./db')
+const { persistAuthCache } = require('./auth-cache-store')
 
 function ask(question, defaultValue = '') {
   const suffix = defaultValue ? ` [${defaultValue}]` : ''
@@ -46,6 +48,8 @@ function askSecret(question) {
 }
 
 async function main() {
+  const db = openDatabase({ databaseUrl: config.databaseUrl, sqlitePath: config.databasePath })
+  await db.initialize()
   console.log('This stores a token in the local Mineflayer auth cache. It will not be printed or put in .env.')
   const cacheUsername = await ask('Cache username (must match MINECRAFT_AUTH_USERNAME)', config.minecraftAuthUsername || config.minecraftUsername)
   if (!cacheUsername) throw new Error('Enter a cache username')
@@ -66,6 +70,8 @@ async function main() {
       ? await exchangeMsalRefreshToken({ cacheDir: config.authCacheDir, username: cacheUsername, refreshToken: credential.token, authTitle })
       : await exchangeLiveRefreshToken({ cacheDir: config.authCacheDir, username: cacheUsername, refreshToken: credential.token, authTitle })
     : writeAuthToken({ cacheDir: config.authCacheDir, username: cacheUsername, token: credential.token, tokenType: credential.tokenType, expiresInMs: credential.expiresIn, authTitle, authFlow })
+  await persistAuthCache(db, config.authCacheDir, cacheUsername)
+  db.close()
   console.log(`${credential.tokenType === 'refresh' ? 'Refresh' : 'Access'} token imported into ${saved.tokenPath}. The secret was not displayed.`)
   console.log(`Saved authentication flow: ${authFlow}.`)
   console.log(`Set MINECRAFT_AUTH_USERNAME=${cacheUsername} in .env (MINECRAFT_USERNAME should be the account's in-game name).`)

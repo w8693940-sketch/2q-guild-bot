@@ -7,6 +7,7 @@ const { parseGuildChat, parseGuildChatPrefix, parseDirectMessage, parseGuildMemb
 const { MockMinecraftAdapter, MinecraftAdapter } = require('../src/minecraft')
 const { UrchinApi } = require('../src/urchin')
 const { openDatabase } = require('../src/db')
+const { hydrateAuthCache, persistAuthCache } = require('../src/auth-cache-store')
 const { extractAuthToken, writeAuthToken, exchangeLiveRefreshToken, readAuthTitle, readAuthSettings, buildMsalCache } = require('../src/minecraft-auth-cache')
 const fs = require('node:fs')
 const os = require('node:os')
@@ -288,18 +289,20 @@ test('minecraft lobby advertisements can be disabled', () => {
   assert.equal(adapter.lobbyAdInterval, null)
   assert.equal(adapter.lobbyAdTimeout, null)
 })
-test('sqlite state suppresses duplicate presence and finds membership changes', () => {
+test('sqlite state suppresses duplicate presence and finds membership changes', async () => {
   const db = openDatabase(':memory:')
-  assert.equal(updateOnlineState(db, 'Ninja', true, 1), true)
-  assert.equal(updateOnlineState(db, 'ninja', true, 2), false)
-  assert.equal(updateOnlineState(db, 'Ninja', false, 3), true)
-  assert.deepEqual(syncGuildMembers(db, [{ uuid: 'abc', username: 'Ninja' }], 10).joined.length, 1)
-  assert.equal(syncGuildMembers(db, [{ uuid: 'abc', username: 'Ninja' }], 11).joined.length, 0)
-  assert.equal(syncGuildMembers(db, [], 12).left.length, 1)
+  await db.initialize()
+  assert.equal(await updateOnlineState(db, 'Ninja', true, 1), true)
+  assert.equal(await updateOnlineState(db, 'ninja', true, 2), false)
+  assert.equal(await updateOnlineState(db, 'Ninja', false, 3), true)
+  assert.equal((await syncGuildMembers(db, [{ uuid: 'abc', username: 'Ninja' }], 10)).joined.length, 1)
+  assert.equal((await syncGuildMembers(db, [{ uuid: 'abc', username: 'Ninja' }], 11)).joined.length, 0)
+  assert.equal((await syncGuildMembers(db, [], 12)).left.length, 1)
   db.close()
 })
 test('Hypixel player cache prevents repeated profile requests', async () => {
   const db = openDatabase(':memory:')
+  await db.initialize()
   let profileCalls = 0
   const fetchImpl = async url => {
     if (String(url).includes('api.mojang.com')) return { ok: true, status: 200, json: async () => ({ id: '0123456789abcdef0123456789abcdef', name: 'Ninja' }) }
@@ -310,6 +313,23 @@ test('Hypixel player cache prevents repeated profile requests', async () => {
   const api = new HypixelApi({ apiKey: 'test-key', db, fetchImpl })
   await api.getPlayer('Ninja'); await api.getPlayer('Ninja')
   assert.equal(profileCalls, 1)
+  db.close()
+})
+test('auth cache round-trips through the database', async () => {
+  const db = openDatabase(':memory:')
+  await db.initialize()
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'guild-auth-db-test-'))
+  const username = 'Ninja'
+  const hash = require('../src/minecraft-auth-cache').accountHash(username)
+  fs.writeFileSync(path.join(dir, `${hash}_auth-cache.json`), JSON.stringify({ authTitle: 'client', flow: 'live' }))
+  fs.writeFileSync(path.join(dir, `${hash}_live-cache.json`), JSON.stringify({ token: { refresh_token: 'secret' } }))
+  assert.equal(await persistAuthCache(db, dir, username), true)
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  assert.equal(await hydrateAuthCache(db, dir, username), true)
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, `${hash}_auth-cache.json`), 'utf8')), { authTitle: 'client', flow: 'live' })
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, `${hash}_live-cache.json`), 'utf8')), { token: { refresh_token: 'secret' } })
+  fs.rmSync(dir, { recursive: true, force: true })
   db.close()
 })
 test('token imports recognize launcher JSON and create Mineflayer cache entries', () => {

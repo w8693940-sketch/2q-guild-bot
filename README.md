@@ -43,8 +43,10 @@ Set these in `.env`:
 | `MINECRAFT_LOBBY_ADS_ENABLED` | Set `false` to disable scheduled guild recruitment messages and lobby switching |
 | `GUILD_ID` | Hypixel guild UUID (API membership snapshot) |
 | `PORT` | Health endpoint port, default `3000` |
-| `DATABASE_PATH` | SQLite database path, default `./data/bot.sqlite` |
-| `AUTH_CACHE_DIR` | Persistent Mineflayer Microsoft auth cache, default `./auth` |
+| `DATABASE_URL` | Pooled Neon PostgreSQL connection string; preferred for app queries |
+| `DATABASE_URL_UNPOOLED` | Direct Neon PostgreSQL connection string; used for migrations/admin tasks |
+| `DATABASE_PATH` | Local SQLite fallback path, default `./data/bot.sqlite` |
+| `AUTH_CACHE_DIR` | Temporary Mineflayer auth-cache directory, default `./auth` |
 | `MINECRAFT_HOST` / `MINECRAFT_VERSION` | Server and protocol; defaults `mc.hypixel.net` and `1.8.9` |
 | `COMMAND_COOLDOWN_MS` | General per-player cooldown, default 5000 |
 | `COMPARE_COOLDOWN_MS` / `TOP_COOLDOWN_MS` | Special command cooldowns, defaults 10000 and 60000 |
@@ -66,9 +68,9 @@ Verification uses a one-time four-digit code instead of a Hypixel social-link ch
 
 On Discord startup, the bot creates or updates the persistent verification panel in `VERIFY_CHANNEL_ID`. Keep `./data` persistent so it can reuse the same panel message ID after restarts. The bot needs Manage Roles, and its highest role must sit above the configured guild rank roles.
 
-## Wispbyte deployment
+## Neon and Render deployment
 
-Create a Node.js server using Node 20+ and set its startup command to `npm start`. Upload the source and `package-lock.json`; install with `npm ci` in the server console. Configure environment variables in the host panel rather than uploading `.env`. Attach persistent storage for both `./auth` and `./data`, or set `AUTH_CACHE_DIR` and `DATABASE_PATH` to the host's persistent paths. Allow outbound HTTPS to Microsoft, Mojang, Hypixel, and Discord, and expose the configured `PORT` for the host's health check. Use Wispbyte's restart-on-crash feature; PM2 is unnecessary for a managed game host.
+Set `DATABASE_URL` to the pooled Neon connection string. The app creates its PostgreSQL tables automatically and stores the Mineflayer authentication cache in Neon. `AUTH_CACHE_DIR` is only a temporary local working directory and does not need persistent storage. On Render, set `AUTH_CACHE_DIR=/tmp/auth`; on a local machine, keep the default `./auth`. Configure environment variables in the host panel rather than uploading `.env`. Allow outbound HTTPS to Microsoft, Mojang, Hypixel, Discord, and Neon.
 
 `GET /health` returns connection state, API state, uptime, and process RSS. It does not return tokens or credentials.
 

@@ -10,7 +10,10 @@ const { createDiscord } = require('./discord')
 const { Cooldowns, executeCommand, isStaffPrefix, promotionPlan } = require('./commands')
 const { syncGuildMembers, updateOnlineState } = require('./notifications')
 
-const db = openDatabase(config.databasePath)
+async function main() {
+const db = openDatabase({ databaseUrl: config.databaseUrl, sqlitePath: config.databasePath })
+await db.initialize()
+config.database = db
 const api = new HypixelApi({ apiKey: config.hypixelApiKey, db, cacheTtlMs: config.statsCacheTtlMs })
 api.urchin = new UrchinApi({ apiKey: config.urchinApiKey })
 api.guildId = config.guildId
@@ -24,7 +27,7 @@ if (config.minecraftEnabled && config.minecraftUsername) {
     onGuildChat: message => discord?.handleGuildChat(message),
     onDirectMessage: message => discord?.handleDirectMessage(message),
     onOnline: async event => {
-      if (!updateOnlineState(db, event.username, event.online)) return
+      if (!await updateOnlineState(db, event.username, event.online)) return
       await new Promise(resolve => setTimeout(resolve, 1000))
       minecraft.sendGuild(config.messages[event.online ? 'onlineJoin' : 'onlineLeave'].replaceAll('{player}', event.username))
     },
@@ -56,7 +59,7 @@ if (config.minecraftEnabled && config.minecraftUsername) {
       }
       const check = cooldowns.check(sender, parsed.command)
       if (!check.allowed) return reply(`${sender}, please wait ${Math.ceil(check.remainingMs / 1000)}s before using another command.`)
-      db.prepare('INSERT INTO command_usage(player, command, used_at) VALUES (?, ?, ?)').run(sender, parsed.command, Date.now())
+      await db.run('INSERT INTO command_usage(player, command, used_at) VALUES ($1, $2, $3)', [sender, parsed.command, Date.now()])
       try { reply(await executeCommand(parsed, sender, api, api.urchin)) }
       catch (error) { logger.warn(`Command ${parsed.command} failed`, error); reply(error.message || 'Could not fetch stats right now.') }
     }
@@ -81,10 +84,14 @@ async function pollGuild() {
     const response = await api.getGuild()
     if (!response.guild) return
     const members = (response.guild.members || []).map(m => ({ uuid: m.uuid, username: m.uuid, joinedAt: m.joined }))
-    const changes = syncGuildMembers(db, members)
-    const seeded = db.prepare("SELECT value FROM settings WHERE key = 'guild_snapshot_seeded'").get()
+    const changes = await syncGuildMembers(db, members)
+    const seeded = await db.get("SELECT value FROM settings WHERE key = $1", ['guild_snapshot_seeded'])
     if (!seeded) {
-      db.prepare("INSERT OR REPLACE INTO settings(key, value) VALUES ('guild_snapshot_seeded', '1')").run()
+      await db.run(
+        `INSERT INTO settings(key, value) VALUES ($1, $2)
+         ON CONFLICT(key) DO UPDATE SET value = EXCLUDED.value`,
+        ['guild_snapshot_seeded', '1']
+      )
     } else {
       for (const [membersChanged, key] of [[changes.joined, 'guildJoin'], [changes.left, 'guildLeave']]) {
         for (const m of membersChanged) {
@@ -112,3 +119,9 @@ async function shutdown(signal) {
 }
 process.once('SIGINT', () => shutdown('SIGINT'))
 process.once('SIGTERM', () => shutdown('SIGTERM'))
+}
+
+main().catch(error => {
+  logger.error('Application startup failed', error)
+  process.exitCode = 1
+})

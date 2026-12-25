@@ -175,4 +175,4 @@ function normalizeExpiresIn(value) {
   return number < 100000 ? number * 1000 : number
 }
 
-module.exports = { accountHash, writeAuthToken, exchangeMsalRefreshToken, exchangeLiveRefreshToken, buildMsalCache, readAuthTitle, readAuthSettings, extractAuthToken }
+module.exports = { accountHash, writeAuthToken, exchangeMsalRefreshToken, exchangeLiveRefreshToken, buildMsalCache, readAuthTitle, readAuthSettings, extractAuthToken, writePrivateJson }

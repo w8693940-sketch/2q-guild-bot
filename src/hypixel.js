@@ -53,7 +53,7 @@ class HypixelApi {
 
   async getPlayer(username) {
     const resolved = await this.resolveUuid(username)
-    const cached = this.db.prepare('SELECT payload, expires_at FROM stats_cache WHERE uuid = ?').get(resolved.uuid)
+    const cached = await this.db.get('SELECT payload, expires_at FROM stats_cache WHERE uuid = $1', [resolved.uuid])
     if (cached && cached.expires_at > Date.now()) {
       const payload = JSON.parse(cached.payload)
       // Ignore stat rows cached before per-mode BedWars data was added.
@@ -71,8 +71,11 @@ class HypixelApi {
         ])
         if (!data.player) throw new Error(`No Hypixel profile found for ${resolved.username}`)
         const result = normalizePlayer(data.player, resolved, guildData.guild)
-        this.db.prepare('INSERT OR REPLACE INTO stats_cache(uuid, username, payload, expires_at) VALUES (?, ?, ?, ?)')
-          .run(resolved.uuid, result.username, JSON.stringify(result), Date.now() + this.cacheTtlMs)
+        await this.db.run(
+          `INSERT INTO stats_cache(uuid, username, payload, expires_at) VALUES ($1, $2, $3, $4)
+           ON CONFLICT(uuid) DO UPDATE SET username = EXCLUDED.username, payload = EXCLUDED.payload, expires_at = EXCLUDED.expires_at`,
+          [resolved.uuid, result.username, JSON.stringify(result), Date.now() + this.cacheTtlMs]
+        )
         return result
       } catch (error) {
         this.lastStatus = 'error'
@@ -90,7 +93,7 @@ class HypixelApi {
 
   async getSkyblockData(username) {
     const resolved = await this.resolveUuid(username)
-    const cached = this.db.prepare('SELECT payload, expires_at FROM skyblock_cache WHERE uuid = ?').get(resolved.uuid)
+    const cached = await this.db.get('SELECT payload, expires_at FROM skyblock_cache WHERE uuid = $1', [resolved.uuid])
     if (cached && cached.expires_at > Date.now()) return JSON.parse(cached.payload)
     const profilesData = await this.request(`https://api.hypixel.net/v2/skyblock/profiles?uuid=${encodeURIComponent(resolved.uuid)}`)
     const profile = profilesData.profiles?.find(item => item.selected) || profilesData.profiles?.[0]
@@ -109,8 +112,11 @@ class HypixelApi {
       slayerXp: Object.values(member.slayer?.slayer_bosses || {}).reduce((total, boss) => total + (numeric(boss.xp) || 0), 0),
       fairySouls: numeric(member.fairy_soul?.total_collected)
     }
-    this.db.prepare('INSERT OR REPLACE INTO skyblock_cache(uuid, payload, expires_at) VALUES (?, ?, ?)')
-      .run(resolved.uuid, JSON.stringify(result), Date.now() + this.cacheTtlMs)
+    await this.db.run(
+      `INSERT INTO skyblock_cache(uuid, payload, expires_at) VALUES ($1, $2, $3)
+       ON CONFLICT(uuid) DO UPDATE SET payload = EXCLUDED.payload, expires_at = EXCLUDED.expires_at`,
+      [resolved.uuid, JSON.stringify(result), Date.now() + this.cacheTtlMs]
+    )
     return result
   }
 
