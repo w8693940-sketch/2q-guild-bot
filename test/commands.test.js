@@ -1,6 +1,6 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { parseCommand, Cooldowns, executeCommand, isStaffPrefix, promotionPlan } = require('../src/commands')
+const { parseCommand, Cooldowns, executeCommand, isStaffPrefix, promotionPlan, promotionMessage } = require('../src/commands')
 const { normalizePlayer } = require('../src/hypixel')
 const { formatGame, discordToMinecraft, minecraftToDiscord } = require('../src/format')
 const { parseGuildChat, parseGuildChatPrefix, parseDirectMessage, parseGuildMemberData, parseOnlineSystemMessage, detectGuildMembership, updateOnlineState, syncGuildMembers } = require('../src/notifications')
@@ -34,6 +34,7 @@ test('plans sequential guild promotions from weekly GEXP', () => {
   assert.deepEqual(promotionPlan('Iron', 150000), ['Diamond', 'Ruby'])
   assert.deepEqual(promotionPlan('Diamond', 150000), ['Ruby'])
   assert.deepEqual(promotionPlan('[C]', 100000), ['Iron', 'Diamond'])
+  assert.equal(promotionMessage(['Diamond', 'Ruby'], 193888), 'Promoted to Ruby, Weekly GEXP: 193,888')
 })
 test('cooldowns are per player and command', () => {
   const c = new Cooldowns(5000)

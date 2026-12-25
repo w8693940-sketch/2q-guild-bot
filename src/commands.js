@@ -43,6 +43,10 @@ function promotionPlan(rank, weeklyGexp) {
   }
   return (thresholds[current] || []).filter(([, threshold]) => gexp >= threshold).map(([name]) => name)
 }
+function promotionMessage(ranks, weeklyGexp) {
+  const finalRank = ranks[ranks.length - 1]
+  return `Promoted to ${finalRank}, Weekly GEXP: ${Number(weeklyGexp).toLocaleString('en-US')}`
+}
 async function getUrchinContext(player, urchin) {
   if (!urchin?.getTags) return { displayName: null, tag: null }
   try {
@@ -87,4 +91,4 @@ async function executeCommand(parsed, sender, api, urchin) {
   const tag = parsed.command === 'bedwars' ? context.tag : null
   return formatGame(await api.getPlayer(playerName), bedwarsMode ? 'bedwars' : game, bedwarsMode, tag, context.displayName)
 }
-module.exports = { parseCommand, Cooldowns, executeCommand, isStaffPrefix, promotionPlan, HELP }
+module.exports = { parseCommand, Cooldowns, executeCommand, isStaffPrefix, promotionPlan, promotionMessage, HELP }

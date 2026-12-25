@@ -7,7 +7,7 @@ const { HypixelApi } = require('./hypixel')
 const { UrchinApi } = require('./urchin')
 const { MinecraftAdapter } = require('./minecraft')
 const { createDiscord } = require('./discord')
-const { Cooldowns, executeCommand, isStaffPrefix, promotionPlan } = require('./commands')
+const { Cooldowns, executeCommand, isStaffPrefix, promotionPlan, promotionMessage } = require('./commands')
 const { syncGuildMembers, updateOnlineState } = require('./notifications')
 
 async function main() {
@@ -40,9 +40,9 @@ if (config.minecraftEnabled && config.minecraftUsername) {
           if (!ranks.length) return reply(`Weekly GEXP not enough for promotion, Weekly GEXP: ${member.weeklyGexp.toLocaleString('en-US')}`)
           for (const rank of ranks) {
             if (!minecraft.sendCommand(`/g promote ${target}`)) return reply(`Could not promote ${target}.`)
-            reply(`Promoted to ${rank}, Weekly GEXP: ${member.weeklyGexp.toLocaleString('en-US')}`)
             await new Promise(resolve => setTimeout(resolve, 1500))
           }
+          reply(promotionMessage(ranks, member.weeklyGexp))
         } catch (error) {
           logger.warn(`Guild promotion failed for ${target}`, error)
           reply(error.message || 'Could not promote that guild member.')
