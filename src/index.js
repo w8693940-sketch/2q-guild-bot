@@ -33,7 +33,6 @@ if (config.minecraftEnabled && config.minecraftUsername) {
     },
     onCommand: async (parsed, sender, reply, prefix) => {
       if (parsed.command === 'promote') {
-        if (!isStaffPrefix(prefix)) return reply('Only guild staff or GM can use !promote.')
         const target = sender
         try {
           const member = await minecraft.requestGuildMember(target)
