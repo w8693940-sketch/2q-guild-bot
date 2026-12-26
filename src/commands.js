@@ -39,8 +39,8 @@ function promotionPlan(rank, weeklyGexp) {
   const gexp = Number(weeklyGexp)
   if (!Number.isFinite(gexp)) return []
   const thresholds = {
-    coal: [['Iron', 70000], ['Diamond', 130000], ['Ruby', 250000]],
-    iron: [['Diamond', 130000], ['Ruby', 250000]],
+    coal: [['Iron', 50000], ['Diamond', 125000], ['Ruby', 250000]],
+    iron: [['Diamond', 125000], ['Ruby', 250000]],
     diamond: [['Ruby', 250000]]
   }
   return (thresholds[current] || []).filter(([, threshold]) => gexp >= threshold).map(([name]) => name)
@@ -66,7 +66,7 @@ async function executeCommand(parsed, sender, api, urchin) {
   if (parsed.command === 'help') return HELP
   if (parsed.command === 'unknown') return 'Unknown command. Use !help.'
   if (parsed.command === 'top') return 'Leaderboards are unavailable: the public API does not provide a guild chat leaderboard source.'
-  if (parsed.command === 'ranks') return 'Guild ranks: Iron 70k+ Weekly GEXP, Diamond 130k, Ruby 250k+'
+  if (parsed.command === 'ranks') return 'Guild ranks: Iron 50k+ Weekly GEXP, Diamond 125k, Ruby 250k+'
   if (parsed.command === 'tags') {
     if (!urchin) return 'Urchin tag lookup is not configured.'
     return urchin.formatTags(await urchin.getTags(parsed.args[0] || sender))

@@ -160,7 +160,11 @@ async function checkGuildPromotions(members, discordClient, minecraftAdapter, ap
         await discordClient?.sendDebugMessage(`${target} [${rankName}] — ${message}`)
       } else if (rankName.toLowerCase() === 'ruby' && data.weeklyGexp < 250000) {
         const message = `Ruby GEXP below 250k: ${target} — Weekly GEXP: ${data.weeklyGexp.toLocaleString('en-US')} — Suggested: /g demote ${target}`
-        await discordClient?.sendDebugMessage(message)
+        if (minecraftAdapter.sendCommand(`/g demote ${target}`)) {
+          await discordClient?.sendDebugMessage(`Auto-demoted ${target} from Ruby — Weekly GEXP: ${data.weeklyGexp.toLocaleString('en-US')}`)
+        } else {
+          await discordClient?.sendDebugMessage(message)
+        }
       } else if (force) {
         await discordClient?.sendDebugMessage(`${target} [${rankName}] — Weekly GEXP: ${data.weeklyGexp.toLocaleString('en-US')} — no promotion due`)
       }
@@ -197,7 +201,7 @@ function startAutoPromotionLoop() {
     } finally {
       autoPromotionRunning = false
     }
-  }, 30 * 60 * 1000)
+  }, 3 * 60 * 60 * 1000)
   autoPromotionTimer.unref?.()
 }
 startAutoPromotionLoop()

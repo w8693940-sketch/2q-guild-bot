@@ -124,8 +124,13 @@ function createDiscord(config, { api, minecraft, status, db }) {
   }
   client.handleDirectMessage = message => handleVerificationMessage({ ...message, api, config, db, client, pendingVerificationCodes, pendingVerificationUsers })
   client.syncGuildRanks = () => syncVerifiedGuildRanks({ client, api, db, config })
+  const debugMessageCooldowns = new Map()
   client.sendDebugMessage = async content => {
     if (!config.debugChannelId) return false
+    const key = String(content)
+    const until = debugMessageCooldowns.get(key) || 0
+    if (Date.now() < until) return false
+    debugMessageCooldowns.set(key, Date.now() + 10 * 60 * 1000)
     const channel = await client.channels.fetch(config.debugChannelId).catch(() => null)
     if (!channel?.isTextBased()) return false
     await channel.send({ content: cleanChat(content, 1900), allowedMentions: { parse: [] } })
