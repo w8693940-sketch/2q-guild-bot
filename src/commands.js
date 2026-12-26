@@ -6,7 +6,7 @@ const aliases = {
   dbw: 'bedwars_daily', wbw: 'bedwars_weekly', mbw: 'bedwars_monthly', ybw: 'bedwars_yearly',
   sw: 'skywars', skywars: 'skywars', duels: 'duels', stats: 'stats', level: 'level',
   compare: 'compare', top: 'top', tags: 'tags', nw: 'networth', networth: 'networth',
-  sb: 'skyblock', skyblock: 'skyblock', ranks: 'ranks', say: 'say', promote: 'promote', help: 'help'
+  sb: 'skyblock', skyblock: 'skyblock', ranks: 'ranks', say: 'say', promote: 'promote', gexp: 'gexp', help: 'help'
 }
 function parseCommand(message) {
   const text = String(message).trim()
@@ -27,7 +27,7 @@ class Cooldowns {
     return { allowed: true, remainingMs: 0 }
   }
 }
-const HELP = '!bedwars [player], !bw [player], !1s [player], !2s [player], !3s [player], !4s [player], !4v4 [player], !dbw [player], !wbw [player], !mbw [player], !ybw [player], !skywars [player], !sw [player], !duels [player], !stats [player], !level [player], !nw [player], !sb [player], !ranks, !say <text or /command>, !promote, !tags [player], !compare player1 player2, !top bedwars|skywars, !help'
+const HELP = '!bedwars [player], !bw [player], !1s [player], !2s [player], !3s [player], !4s [player], !4v4 [player], !dbw [player], !wbw [player], !mbw [player], !ybw [player], !skywars [player], !sw [player], !duels [player], !stats [player], !level [player], !nw [player], !sb [player], !ranks, !say <text or /command>, !promote, !gexp [player], !tags [player], !compare player1 player2, !top bedwars|skywars, !help'
 function isStaffPrefix(prefix) {
   return /\[(?:GM|S)\]/i.test(String(prefix || ''))
 }

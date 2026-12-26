@@ -32,6 +32,16 @@ if (config.minecraftEnabled && config.minecraftUsername) {
       minecraft.sendGuild(config.messages[event.online ? 'onlineJoin' : 'onlineLeave'].replaceAll('{player}', event.username))
     },
     onCommand: async (parsed, sender, reply, prefix) => {
+      if (parsed.command === 'gexp') {
+        const target = parsed.args[0] || sender
+        try {
+          const member = await minecraft.requestGuildMember(target)
+          return reply(`Weekly GEXP: ${member.weeklyGexp.toLocaleString('en-US')}`)
+        } catch (error) {
+          logger.warn(`Guild GEXP lookup failed for ${target}`, error)
+          return reply(error.message || 'Could not get Weekly GEXP.')
+        }
+      }
       if (parsed.command === 'promote') {
         const target = sender
         try {
@@ -107,9 +117,54 @@ async function pollGuild() {
 }
 if (config.guildId) pollGuild()
 
+let autoPromotionTimer = null
+let autoPromotionRunning = false
+function startAutoPromotionLoop() {
+  if (autoPromotionTimer) return
+  autoPromotionTimer = setInterval(async () => {
+    if (autoPromotionRunning || !minecraft?.connected) return
+    autoPromotionRunning = true
+    try {
+      let guildId = config.guildId
+      if (!guildId) {
+        const profile = await api.getVerificationData(config.minecraftUsername)
+        guildId = profile.guildId
+      }
+      if (!guildId) return
+      api.guildId = guildId
+      const response = await api.getGuild()
+      const coalMembers = (response.guild?.members || []).filter(member => String(member.rank || '').toLowerCase() === 'coal')
+      for (const member of coalMembers) {
+        await new Promise(resolve => setTimeout(resolve, 30000))
+        try {
+          const player = await api.getPlayer(member.uuid)
+          const data = await minecraft.requestGuildMember(player.username)
+          const ranks = promotionPlan(data.rank, data.weeklyGexp)
+          if (!ranks.length) continue
+          for (const rank of ranks) {
+            if (!minecraft.sendCommand(`/g promote ${player.username}`)) break
+            await new Promise(resolve => setTimeout(resolve, 1500))
+          }
+          minecraft.sendGuild(promotionMessage(ranks, data.weeklyGexp))
+          await discord?.syncGuildRanks()
+        } catch (error) {
+          logger.warn(`Automatic guild promotion failed for ${member.uuid}`, error)
+        }
+      }
+    } catch (error) {
+      logger.warn('Automatic guild promotion scan failed', error)
+    } finally {
+      autoPromotionRunning = false
+    }
+  }, 30 * 60 * 1000)
+  autoPromotionTimer.unref?.()
+}
+startAutoPromotionLoop()
+
 async function shutdown(signal) {
   logger.info(`Received ${signal}; shutting down`)
   clearTimeout(guildTimer)
+  clearInterval(autoPromotionTimer)
   server.close()
   minecraft?.stop()
   if (discord) await discord.destroy()

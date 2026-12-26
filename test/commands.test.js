@@ -8,6 +8,7 @@ const { MockMinecraftAdapter, MinecraftAdapter } = require('../src/minecraft')
 const { UrchinApi } = require('../src/urchin')
 const { openDatabase } = require('../src/db')
 const { hydrateAuthCache, persistAuthCache } = require('../src/auth-cache-store')
+const { getCardMetrics } = require('../src/stats-card')
 const { extractAuthToken, writeAuthToken, exchangeLiveRefreshToken, readAuthTitle, readAuthSettings, buildMsalCache } = require('../src/minecraft-auth-cache')
 const fs = require('node:fs')
 const os = require('node:os')
@@ -19,6 +20,7 @@ test('parses commands and aliases', () => {
   assert.deepEqual(parseCommand('!4v4 Ninja'), { command: 'bedwars_fourVsFour', args: ['Ninja'] })
   assert.deepEqual(parseCommand('!dbw Ninja'), { command: 'bedwars_daily', args: ['Ninja'] })
   assert.deepEqual(parseCommand('!promote'), { command: 'promote', args: [] })
+  assert.deepEqual(parseCommand('!gexp'), { command: 'gexp', args: [] })
   assert.deepEqual(parseCommand('!say /l bw'), { command: 'say', args: ['/l', 'bw'] })
   assert.equal(parseCommand('hello'), null)
 })
@@ -66,6 +68,20 @@ test('formats SkyWars totals and BedWars mode commands', async () => {
   assert.equal(formatGame(player, 'bedwars', 'fourVsFour'), 'BedWars 4v4 Ninja: FKDR 6.50 | WLR 2.75 | Finals 13 | Wins 11')
   const api = { getPlayer: async () => player }
   assert.equal(await executeCommand(parseCommand('!1s Ninja'), 'Sender', api), 'BedWars 1s Ninja: FKDR 7.00 | WLR 2.50 | Finals 7 | Wins 5')
+})
+test('BedWars card includes missing losses and final deaths as zero', () => {
+  const player = normalizePlayer({
+    uuid: 'abc', displayname: 'Ninja',
+    stats: {
+      Bedwars: {
+        eight_one_wins_bedwars: 3,
+        eight_one_final_kills_bedwars: 5
+      }
+    }
+  }, { uuid: 'abc', username: 'Ninja' })
+  const metrics = getCardMetrics(player, 'bedwars', 'solos')
+  assert.equal(metrics.find(item => item.title === 'LOSSES').value, '0')
+  assert.equal(metrics.find(item => item.title === 'FINAL DEATHS').value, '0')
 })
 test('adds Urchin tag code and reason to BedWars output', async () => {
   const player = normalizePlayer({

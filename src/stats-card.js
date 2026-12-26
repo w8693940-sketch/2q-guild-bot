@@ -180,15 +180,24 @@ function getCardMetrics(player, game, mode) {
             { title: 'SKYWARS WINS', direct: player.skywars?.apiFields?.wins, color: '#55FF55' },
             { title: 'DUELS WINS', direct: player.duels?.apiFields?.wins, color: '#55FF55' }
           ]
-  const source = game === 'bedwars' ? (player.bedwars?.modes?.[mode] || player.bedwars)?.apiFields
+  const source = game === 'bedwars' ? (player.bedwars?.modes?.[mode] || player.bedwars)
     : game === 'skywars' ? player.skywars?.apiFields
       : game === 'duels' ? player.duels?.apiFields : null
   return defs.map(def => {
     if ('direct' in def) return Number.isFinite(def.direct) ? { title: def.title, value: formatNumber(def.direct), color: def.color || '#FFFFFF' } : null
     const values = def.source || source
-    if (def.field) return Number.isFinite(values?.[def.field]) ? { title: def.title, value: formatNumber(values[def.field]), color: def.color } : null
+    if (def.field) {
+      const value = Number.isFinite(values?.[def.field]) ? values[def.field] : game === 'bedwars' ? 0 : null
+      return Number.isFinite(value) ? { title: def.title, value: formatNumber(value), color: def.color } : null
+    }
     const numerator = values?.[def.numerator], denominator = values?.[def.denominator]
-    if (!Number.isFinite(numerator) || !Number.isFinite(denominator)) return null
+    if (!Number.isFinite(numerator) || !Number.isFinite(denominator)) {
+      if (game !== 'bedwars') return null
+      const safeNumerator = Number.isFinite(numerator) ? numerator : 0
+      const safeDenominator = Number.isFinite(denominator) ? denominator : 0
+      const value = safeNumerator / Math.max(1, safeDenominator)
+      return { title: def.title, value: value.toFixed(2), color: ratioTierColor(def.ratio, value) }
+    }
     const value = numerator / Math.max(1, denominator)
     return { title: def.title, value: value.toFixed(2), color: ratioTierColor(def.ratio, value) }
   }).filter(Boolean)
@@ -328,19 +337,20 @@ function drawDetailedTile(ctx, tile, x, y, width, height, theme) {
 
 function drawDetailsPanel(ctx, x, y, width, height, details, theme) {
   drawPanel(ctx, x, y, width, height, theme, 26)
-  const positions = { TOKENS: 0, WINSTREAK: 1, 'GAMES PLAYED': 2, 'MOST PLAYED MODE': 3, 'SKYWARS LEVEL': 0, SOULS: 1, 'NETWORK LEVEL': 0 }
   const labelLinesFor = label => ({ 'GAMES PLAYED': ['GAMES', 'PLAYED'], 'MAIN MODE': ['MAIN', 'MODE'] })[label] || [label]
   const panelPadding = 24
   const cellGap = 12
-  const cellW = (width - panelPadding * 2 - cellGap) / 2
+  const columns = details.length <= 2 ? 1 : 2
+  const rows = Math.ceil(details.length / columns)
+  const cellW = (width - panelPadding * 2 - cellGap * (columns - 1)) / columns
   const allLabelLines = details.flatMap(([label]) => labelLinesFor(label))
   const maxLabelWidth = Math.max(...allLabelLines.map(label => textWidth(ctx, label, 45, FONT)))
   const labelFontSize = Math.min(45, Math.floor(45 * (cellW - 20) / maxLabelWidth))
   for (const [label, value] of details) {
-    const index = positions[label] ?? positions[label === 'MAIN MODE' ? 'MOST PLAYED MODE' : label] ?? 0
-    const col = index % 2, row = Math.floor(index / 2)
+    const index = details.findIndex(([detailLabel]) => detailLabel === label)
+    const col = index % columns, row = Math.floor(index / columns)
     const cellX = x + panelPadding + col * (cellW + cellGap)
-    const cellH = height / 2
+    const cellH = height / rows
     const cellY = y + row * cellH
     drawCenteredLabelAndValue(ctx, labelLinesFor(label), value, cellX, cellY, cellW, cellH, labelFontSize, fitFontSize(ctx, value, 62, cellW - 2 * shadowOffset(62), FONT), theme.labelColor)
   }
@@ -499,4 +509,4 @@ async function getSkinRender(uuid, type = 'bust') {
   } catch { return null }
 }
 
-module.exports = { createStatsCard, CARD_THEMES }
+module.exports = { createStatsCard, CARD_THEMES, getCardMetrics }

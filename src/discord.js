@@ -33,6 +33,9 @@ function createDiscord(config, { api, minecraft, status, db }) {
   client.once('clientReady', async () => {
     logger.info(`Discord connected as ${client.user.tag}`)
     try { await ensureVerifyPanel(client, config, db) } catch (error) { logger.warn('Could not ensure verification panel', error) }
+    try { await client.syncGuildRanks() } catch (error) { logger.warn('Could not sync guild rank roles', error) }
+    client.guildRankSyncTimer = setInterval(() => client.syncGuildRanks().catch(error => logger.warn('Guild rank role sync failed', error)), 30 * 60 * 1000)
+    client.guildRankSyncTimer.unref?.()
   })
   client.on('error', error => logger.error('Discord client error', error))
   client.on('messageCreate', async message => {
@@ -120,6 +123,7 @@ function createDiscord(config, { api, minecraft, status, db }) {
     return false
   }
   client.handleDirectMessage = message => handleVerificationMessage({ ...message, api, config, db, client, pendingVerificationCodes, pendingVerificationUsers })
+  client.syncGuildRanks = () => syncVerifiedGuildRanks({ client, api, db, config })
   return client
 }
 
@@ -284,17 +288,21 @@ async function handleVerificationMessage({ username, message, api, config, db, c
 }
 
 async function assignGuildRankRole(client, guildId, userId, guildRank, config) {
-  if (!guildRank) return 'The account is linked, but Hypixel did not return a current guild rank, so no role was changed.'
-  const roleId = config.guildRankRoleIds[String(guildRank).trim().toLowerCase()]
-  if (!roleId) return `The account is linked, but no Discord role is configured for the **${guildRank}** rank.`
   try {
     const guild = await client.guilds.fetch(guildId)
-    const role = await guild.roles.fetch(roleId)
-    if (!role) return `The account is linked, but the Discord role for **${guildRank}** was not found.`
     const me = await guild.members.fetchMe()
-    if (!me.permissions.has(PermissionsBitField.Flags.ManageRoles) || me.roles.highest.comparePositionTo(role) <= 0) return 'The account is linked, but the bot needs **Manage Roles** and its top role must be above the guild rank roles.'
     const member = await guild.members.fetch(userId)
     const mappedRoleIds = Object.values(config.guildRankRoleIds)
+    if (!guildRank) {
+      const removeIds = mappedRoleIds.filter(id => member.roles.cache.has(id))
+      if (removeIds.length) await member.roles.remove(removeIds, 'Minecraft guild rank synchronization')
+      return ''
+    }
+    const roleId = config.guildRankRoleIds[String(guildRank).trim().toLowerCase()]
+    if (!roleId) return `The account is linked, but no Discord role is configured for the **${guildRank}** rank.`
+    const role = await guild.roles.fetch(roleId)
+    if (!role) return `The account is linked, but the Discord role for **${guildRank}** was not found.`
+    if (!me.permissions.has(PermissionsBitField.Flags.ManageRoles) || me.roles.highest.comparePositionTo(role) <= 0) return 'The account is linked, but the bot needs **Manage Roles** and its top role must be above the guild rank roles.'
     const removeIds = mappedRoleIds.filter(id => id !== roleId && member.roles.cache.has(id))
     if (removeIds.length) await member.roles.remove(removeIds, 'Minecraft guild-chat account verification')
     if (!member.roles.cache.has(roleId)) await member.roles.add(roleId, 'Minecraft guild-chat account verification')
@@ -302,6 +310,18 @@ async function assignGuildRankRole(client, guildId, userId, guildRank, config) {
   } catch (error) {
     logger.warn(`Could not assign verified guild role ${guildRank} to Discord user ${userId}`, error)
     return `The account is linked, but I could not update the **${guildRank}** Discord role.`
+  }
+}
+
+async function syncVerifiedGuildRanks({ client, api, db, config }) {
+  const accounts = await db.all('SELECT discord_user_id, minecraft_username FROM verified_accounts')
+  for (const account of accounts) {
+    try {
+      const profile = await api.getVerificationData(account.minecraft_username)
+      await assignGuildRankRole(client, config.discordGuildId, account.discord_user_id, profile.guildRank, config)
+    } catch (error) {
+      logger.warn(`Could not sync guild rank for Discord user ${account.discord_user_id}`, error)
+    }
   }
 }
 
