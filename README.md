@@ -31,6 +31,7 @@ Set these in `.env`:
 | `DISCORD_CLIENT_ID` | Discord application ID |
 | `DISCORD_GUILD_ID` | Server where slash commands are registered |
 | `DISCORD_CHANNEL_ID` | Channel bridged to guild chat |
+| `DEBUG_CHANNEL_ID` | Discord channel for automatic promotion/demotion debug messages |
 | `VERIFY_CHANNEL_ID` | Channel where the persistent account verification panel is posted |
 | `GUILD_ROLE_COAL_ID`, `GUILD_ROLE_IRON_ID`, `GUILD_ROLE_DIAMOND_ID`, `GUILD_ROLE_RUBY_ID` | Discord role IDs assigned after matching a Hypixel guild rank; defaults are set for your server |
 | `HYPIXEL_API_KEY` | Hypixel API key (sent only in the API-Key request header) |
