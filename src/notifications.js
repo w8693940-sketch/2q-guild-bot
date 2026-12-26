@@ -29,6 +29,19 @@ function parseGuildMemberData(lines) {
   if (!rank || !gexpLines.length) return null
   return { rank, weeklyGexp }
 }
+function parseGuildList(lines) {
+  const members = []
+  for (const line of lines) {
+    const clean = stripFormatting(line)
+    const match = clean.match(/^(?:\[[^\]]+\]\s*)*([A-Za-z0-9_]{1,16})\s+\[(C|I|D|R)\]$/i)
+    if (!match) continue
+    const rank = { C: 'Coal', I: 'Iron', D: 'Diamond', R: 'Ruby' }[match[2].toUpperCase()]
+    if (!members.some(member => member.username.toLowerCase() === match[1].toLowerCase())) {
+      members.push({ username: match[1], rank })
+    }
+  }
+  return members
+}
 function parseOnlineSystemMessage(text) {
   const clean = stripFormatting(text)
   const match = clean.match(/^(?:Guild|G)\s*>\s*(?:\[[^\]]+\]\s*)?([A-Za-z0-9_]{1,16}) (is now online|joined Hypixel|joined the server|joined|logged in|went offline|left Hypixel|left the server|left|logged out)[.!]?$/i)
@@ -78,4 +91,4 @@ async function updateOnlineState(db, username, online, now = Date.now()) {
   )
   return true
 }
-module.exports = { parseGuildChat, parseGuildChatPrefix, parseDirectMessage, parseGuildMemberData, parseOnlineSystemMessage, detectGuildMembership, syncGuildMembers, updateOnlineState }
+module.exports = { parseGuildChat, parseGuildChatPrefix, parseDirectMessage, parseGuildMemberData, parseGuildList, parseOnlineSystemMessage, detectGuildMembership, syncGuildMembers, updateOnlineState }

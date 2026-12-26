@@ -3,7 +3,7 @@ const assert = require('node:assert/strict')
 const { parseCommand, Cooldowns, executeCommand, isStaffPrefix, promotionPlan, promotionMessage } = require('../src/commands')
 const { normalizePlayer } = require('../src/hypixel')
 const { formatGame, discordToMinecraft, minecraftToDiscord } = require('../src/format')
-const { parseGuildChat, parseGuildChatPrefix, parseDirectMessage, parseGuildMemberData, parseOnlineSystemMessage, detectGuildMembership, updateOnlineState, syncGuildMembers } = require('../src/notifications')
+const { parseGuildChat, parseGuildChatPrefix, parseDirectMessage, parseGuildMemberData, parseGuildList, parseOnlineSystemMessage, detectGuildMembership, updateOnlineState, syncGuildMembers } = require('../src/notifications')
 const { MockMinecraftAdapter, MinecraftAdapter } = require('../src/minecraft')
 const { UrchinApi } = require('../src/urchin')
 const { openDatabase } = require('../src/db')
@@ -21,6 +21,7 @@ test('parses commands and aliases', () => {
   assert.deepEqual(parseCommand('!dbw Ninja'), { command: 'bedwars_daily', args: ['Ninja'] })
   assert.deepEqual(parseCommand('!promote'), { command: 'promote', args: [] })
   assert.deepEqual(parseCommand('!gexp'), { command: 'gexp', args: [] })
+  assert.deepEqual(parseCommand('!forcepromote'), { command: 'force_promote', args: [] })
   assert.deepEqual(parseCommand('!say /l bw'), { command: 'say', args: ['/l', 'bw'] })
   assert.equal(parseCommand('hello'), null)
 })
@@ -31,11 +32,11 @@ test('recognizes guild staff and GM prefixes', () => {
 })
 test('plans sequential guild promotions from weekly GEXP', () => {
   assert.deepEqual(promotionPlan('Coal', 49999), [])
-  assert.deepEqual(promotionPlan('Coal', 50000), ['Iron'])
-  assert.deepEqual(promotionPlan('Coal', 100000), ['Iron', 'Diamond'])
-  assert.deepEqual(promotionPlan('Iron', 150000), ['Diamond', 'Ruby'])
-  assert.deepEqual(promotionPlan('Diamond', 150000), ['Ruby'])
-  assert.deepEqual(promotionPlan('[C]', 100000), ['Iron', 'Diamond'])
+  assert.deepEqual(promotionPlan('Coal', 70000), ['Iron'])
+  assert.deepEqual(promotionPlan('Coal', 130000), ['Iron', 'Diamond'])
+  assert.deepEqual(promotionPlan('Iron', 250000), ['Diamond', 'Ruby'])
+  assert.deepEqual(promotionPlan('Diamond', 250000), ['Ruby'])
+  assert.deepEqual(promotionPlan('[C]', 130000), ['Iron', 'Diamond'])
   assert.equal(promotionMessage(['Diamond', 'Ruby'], 193888), 'Promoted to Ruby, Weekly GEXP: 193,888')
 })
 test('cooldowns are per player and command', () => {
@@ -199,7 +200,7 @@ test('formats SkyBlock networth and stats commands', async () => {
   }
   assert.equal(await executeCommand(parseCommand('!nw Ninja'), 'Sender', api), 'Networth Ninja: NW 279.24B | Unsoulbound 206.16B')
   assert.equal(await executeCommand(parseCommand('!sb Ninja'), 'Sender', api), 'SkyBlock Ninja: SA 54.32 | Cata XP 956.50M | Slayer XP 13.70M | Fairy Souls 267')
-  assert.equal(await executeCommand(parseCommand('!ranks'), 'Sender', api), 'Guild ranks: Iron 50k+ Weekly GEXP, Diamond 100k, Ruby 150k+')
+  assert.equal(await executeCommand(parseCommand('!ranks'), 'Sender', api), 'Guild ranks: Iron 70k+ Weekly GEXP, Diamond 130k, Ruby 250k+')
 })
 test('detects guild chat and only explicit system status', () => {
   assert.deepEqual(parseGuildChat('Guild > Ninja: hello'), { username: 'Ninja', message: 'hello' })
@@ -229,6 +230,20 @@ test('parses guild member rank and seven-day GEXP', () => {
     'Dec 19 2026: 70,000 Guild Experience',
     'Dec 18 2026: 80,000 Guild Experience'
   ]), { rank: 'Coal', weeklyGexp: 280000 })
+})
+test('parses guild list rank markers', () => {
+  assert.deepEqual(parseGuildList([
+    'Guild List',
+    '[MVP++] snowflake52 [C]',
+    '[VIP] Ninja [I]',
+    '[MVP+] Moe [D]',
+    '[MVP++] Alex [R]'
+  ]), [
+    { username: 'snowflake52', rank: 'Coal' },
+    { username: 'Ninja', rank: 'Iron' },
+    { username: 'Moe', rank: 'Diamond' },
+    { username: 'Alex', rank: 'Ruby' }
+  ])
 })
 test('parses direct messages and routes commands through /r', async () => {
   assert.deepEqual(parseDirectMessage('From [MVP+] Ninja: !bw'), { username: 'Ninja', message: '!bw' })

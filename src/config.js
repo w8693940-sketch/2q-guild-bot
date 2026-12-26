@@ -10,6 +10,7 @@ const config = {
   discordClientId: process.env.DISCORD_CLIENT_ID,
   discordGuildId: process.env.DISCORD_GUILD_ID,
   discordChannelId: process.env.DISCORD_CHANNEL_ID,
+  debugChannelId: process.env.DEBUG_CHANNEL_ID || '1586313804801773578',
   verifyChannelId: process.env.VERIFY_CHANNEL_ID || '1585574039785570325',
   guildRankRoleIds: {
     coal: process.env.GUILD_ROLE_COAL_ID || '1585573671261573161',

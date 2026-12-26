@@ -411,6 +411,7 @@ function roundedRect(ctx, x, y, width, height, radius, color) {
 
 function centerText(ctx, text, x, baseline, width, size, family, color) {
   ctx.font = `${size}px ${family}`
+  ctx.letterSpacing = '-0.08em'
   ctx.textAlign = 'center'
   ctx.textBaseline = 'alphabetic'
   ctx.fillStyle = shadowColor(color)
@@ -422,6 +423,7 @@ function centerText(ctx, text, x, baseline, width, size, family, color) {
 
 function drawText(ctx, text, x, baseline, size, family, color) {
   ctx.font = `${size}px ${family}`
+  ctx.letterSpacing = '-0.08em'
   ctx.textAlign = 'left'
   ctx.textBaseline = 'alphabetic'
   ctx.fillStyle = shadowColor(color)
@@ -433,6 +435,7 @@ function drawText(ctx, text, x, baseline, size, family, color) {
 
 function textWidth(ctx, text, size, family) {
   ctx.font = `${size}px ${family}`
+  ctx.letterSpacing = '-0.08em'
   return ctx.measureText(String(text)).width
 }
 

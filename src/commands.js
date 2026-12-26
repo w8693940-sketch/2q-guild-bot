@@ -6,7 +6,9 @@ const aliases = {
   dbw: 'bedwars_daily', wbw: 'bedwars_weekly', mbw: 'bedwars_monthly', ybw: 'bedwars_yearly',
   sw: 'skywars', skywars: 'skywars', duels: 'duels', stats: 'stats', level: 'level',
   compare: 'compare', top: 'top', tags: 'tags', nw: 'networth', networth: 'networth',
-  sb: 'skyblock', skyblock: 'skyblock', ranks: 'ranks', say: 'say', promote: 'promote', gexp: 'gexp', help: 'help'
+  sb: 'skyblock', skyblock: 'skyblock', ranks: 'ranks', say: 'say', promote: 'promote',
+  gexp: 'gexp', forcepromote: 'force_promote', fpromote: 'force_promote',
+  checkpromote: 'force_promote', help: 'help'
 }
 function parseCommand(message) {
   const text = String(message).trim()
@@ -27,7 +29,7 @@ class Cooldowns {
     return { allowed: true, remainingMs: 0 }
   }
 }
-const HELP = '!bedwars [player], !bw [player], !1s [player], !2s [player], !3s [player], !4s [player], !4v4 [player], !dbw [player], !wbw [player], !mbw [player], !ybw [player], !skywars [player], !sw [player], !duels [player], !stats [player], !level [player], !nw [player], !sb [player], !ranks, !say <text or /command>, !promote, !gexp [player], !tags [player], !compare player1 player2, !top bedwars|skywars, !help'
+const HELP = '!bedwars [player], !bw [player], !1s [player], !2s [player], !3s [player], !4s [player], !4v4 [player], !dbw [player], !wbw [player], !mbw [player], !ybw [player], !skywars [player], !sw [player], !duels [player], !stats [player], !level [player], !nw [player], !sb [player], !ranks, !say <text or /command>, !promote, !gexp [player], !forcepromote, !tags [player], !compare player1 player2, !top bedwars|skywars, !help'
 function isStaffPrefix(prefix) {
   return /\[(?:GM|S)\]/i.test(String(prefix || ''))
 }
@@ -37,9 +39,9 @@ function promotionPlan(rank, weeklyGexp) {
   const gexp = Number(weeklyGexp)
   if (!Number.isFinite(gexp)) return []
   const thresholds = {
-    coal: [['Iron', 50000], ['Diamond', 100000], ['Ruby', 150000]],
-    iron: [['Diamond', 100000], ['Ruby', 150000]],
-    diamond: [['Ruby', 150000]]
+    coal: [['Iron', 70000], ['Diamond', 130000], ['Ruby', 250000]],
+    iron: [['Diamond', 130000], ['Ruby', 250000]],
+    diamond: [['Ruby', 250000]]
   }
   return (thresholds[current] || []).filter(([, threshold]) => gexp >= threshold).map(([name]) => name)
 }
@@ -64,7 +66,7 @@ async function executeCommand(parsed, sender, api, urchin) {
   if (parsed.command === 'help') return HELP
   if (parsed.command === 'unknown') return 'Unknown command. Use !help.'
   if (parsed.command === 'top') return 'Leaderboards are unavailable: the public API does not provide a guild chat leaderboard source.'
-  if (parsed.command === 'ranks') return 'Guild ranks: Iron 50k+ Weekly GEXP, Diamond 100k, Ruby 150k+'
+  if (parsed.command === 'ranks') return 'Guild ranks: Iron 70k+ Weekly GEXP, Diamond 130k, Ruby 250k+'
   if (parsed.command === 'tags') {
     if (!urchin) return 'Urchin tag lookup is not configured.'
     return urchin.formatTags(await urchin.getTags(parsed.args[0] || sender))

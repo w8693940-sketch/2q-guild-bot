@@ -32,6 +32,18 @@ if (config.minecraftEnabled && config.minecraftUsername) {
       minecraft.sendGuild(config.messages[event.online ? 'onlineJoin' : 'onlineLeave'].replaceAll('{player}', event.username))
     },
     onCommand: async (parsed, sender, reply, prefix) => {
+      if (parsed.command === 'force_promote') {
+        if (!isStaffPrefix(prefix)) return reply('Only guild staff or GM can use !forcepromote.')
+        try {
+          const members = await minecraft.requestGuildList()
+          reply(`Force promotion check started for ${members.length} guild members.`)
+          await checkGuildPromotions(members, discord, minecraft, api, true)
+          return reply('Force promotion check complete.')
+        } catch (error) {
+          logger.warn('Force guild promotion check failed', error)
+          return reply(error.message || 'Could not run the force promotion check.')
+        }
+      }
       if (parsed.command === 'gexp') {
         const target = parsed.args[0] || sender
         try {
@@ -119,6 +131,38 @@ if (config.guildId) pollGuild()
 
 let autoPromotionTimer = null
 let autoPromotionRunning = false
+async function checkGuildPromotions(members, discordClient, minecraftAdapter, apiClient, force = false) {
+  for (const member of members) {
+    try {
+      let target = member.username
+      if (/^[0-9a-f-]{32,36}$/i.test(target)) {
+        const player = await apiClient.getPlayer(target)
+        target = player.username
+      }
+      const data = await minecraftAdapter.requestGuildMember(target)
+      const ranks = promotionPlan(data.rank, data.weeklyGexp)
+      const rankName = String(data.rank || '').trim()
+      if (ranks.length) {
+        for (const rank of ranks) {
+          if (!minecraftAdapter.sendCommand(`/g promote ${member.username}`)) break
+          await new Promise(resolve => setTimeout(resolve, 1500))
+        }
+        const message = promotionMessage(ranks, data.weeklyGexp)
+        minecraftAdapter.sendGuild(`${target}: ${message}`)
+        await discordClient?.sendDebugMessage(`${target} [${rankName}] — ${message}`)
+      } else if (rankName.toLowerCase() === 'ruby' && data.weeklyGexp < 250000) {
+        const message = `Ruby GEXP below 250k: ${target} — Weekly GEXP: ${data.weeklyGexp.toLocaleString('en-US')} — Suggested: /g demote ${target}`
+        await discordClient?.sendDebugMessage(message)
+      } else if (force) {
+        await discordClient?.sendDebugMessage(`${target} [${rankName}] — Weekly GEXP: ${data.weeklyGexp.toLocaleString('en-US')} — no promotion due`)
+      }
+    } catch (error) {
+      logger.warn(`Guild promotion check failed for ${member.username}`, error)
+      await discordClient?.sendDebugMessage(`Promotion check error: ${member.username} — ${error.message}`)
+    }
+    await new Promise(resolve => setTimeout(resolve, 60000))
+  }
+}
 function startAutoPromotionLoop() {
   if (autoPromotionTimer) return
   autoPromotionTimer = setInterval(async () => {
@@ -133,24 +177,13 @@ function startAutoPromotionLoop() {
       if (!guildId) return
       api.guildId = guildId
       const response = await api.getGuild()
-      const coalMembers = (response.guild?.members || []).filter(member => String(member.rank || '').toLowerCase() === 'coal')
-      for (const member of coalMembers) {
-        await new Promise(resolve => setTimeout(resolve, 30000))
-        try {
-          const player = await api.getPlayer(member.uuid)
-          const data = await minecraft.requestGuildMember(player.username)
-          const ranks = promotionPlan(data.rank, data.weeklyGexp)
-          if (!ranks.length) continue
-          for (const rank of ranks) {
-            if (!minecraft.sendCommand(`/g promote ${player.username}`)) break
-            await new Promise(resolve => setTimeout(resolve, 1500))
-          }
-          minecraft.sendGuild(promotionMessage(ranks, data.weeklyGexp))
-          await discord?.syncGuildRanks()
-        } catch (error) {
-          logger.warn(`Automatic guild promotion failed for ${member.uuid}`, error)
-        }
-      }
+      const members = (response.guild?.members || [])
+        .filter(member => ['coal', 'iron', 'diamond', 'ruby'].includes(String(member.rank || '').toLowerCase()))
+        .map(member => ({ username: member.username || member.uuid, rank: member.rank }))
+      await discord?.sendDebugMessage(`Automatic promotion scan started for ${members.length} guild members`)
+      await checkGuildPromotions(members, discord, minecraft, api, false)
+      await discord?.syncGuildRanks()
+      await discord?.sendDebugMessage('Automatic promotion scan complete')
     } catch (error) {
       logger.warn('Automatic guild promotion scan failed', error)
     } finally {
