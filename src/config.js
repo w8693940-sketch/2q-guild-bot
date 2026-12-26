@@ -13,10 +13,10 @@ const config = {
   debugChannelId: process.env.DEBUG_CHANNEL_ID || '1586313804801773578',
   verifyChannelId: process.env.VERIFY_CHANNEL_ID || '1585574039785570325',
   guildRankRoleIds: {
-    coal: process.env.GUILD_ROLE_COAL_ID || '1585573671261573161',
     iron: process.env.GUILD_ROLE_IRON_ID || '1585573751507001405',
+    gold: process.env.GUILD_ROLE_GOLD_ID,
     diamond: process.env.GUILD_ROLE_DIAMOND_ID || '1585573739863744683',
-    ruby: process.env.GUILD_ROLE_RUBY_ID || '1585573750903148614'
+    emerald: process.env.GUILD_ROLE_EMERALD_ID
   },
   hypixelApiKey: process.env.HYPIXEL_API_KEY,
   urchinApiKey: process.env.URCHIN_API_KEY,

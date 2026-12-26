@@ -222,7 +222,7 @@ class MinecraftAdapter extends EventEmitter {
         // Hypixel can format /g online as a header or as Guild > lines.
         // Ignore nearby lobby notices, which are unrelated chat messages.
         if (/(?:slid\s+into|joined|left)\s+(?:the\s+)?lobby|lobby\s+server/i.test(clean)) return
-        if (!request.started && !/(?:guild|online|member|player|name|master|ruby|diamond|iron|coal)/i.test(clean)) return
+        if (!request.started && !/(?:guild|online|member|player|name|master|emerald|diamond|gold|iron)/i.test(clean)) return
         request.started = true
         request.lines.push(clean)
         clearTimeout(request.quietTimer)
@@ -286,7 +286,7 @@ function parseGuildOnlineNames(lines, excludedNames = []) {
   const ignored = new Set([
     'guild', 'online', 'member', 'members', 'player', 'players', 'hypixel', 'list', 'are', 'is', 'now', 'the', 'and', 'none', 'no',
     // Hypixel's /g online output includes table headings and rank section labels.
-    'name', 'master', 'coal', 'iron', 'diamond', 'ruby', 'total', 'offline'
+    'name', 'master', 'iron', 'gold', 'diamond', 'emerald', 'total', 'offline'
   ])
   const excluded = new Set(excludedNames.filter(Boolean).map(name => String(name).toLowerCase()))
   const result = []

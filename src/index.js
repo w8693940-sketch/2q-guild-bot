@@ -42,7 +42,7 @@ if (config.minecraftEnabled && config.minecraftUsername) {
           if (!api.guildId) return reply('Could not resolve the guild ID.')
           const response = await api.getGuild()
           const members = (response.guild?.members || [])
-            .filter(member => ['coal', 'iron', 'diamond', 'ruby'].includes(String(member.rank || '').toLowerCase()))
+            .filter(member => ['iron', 'gold', 'diamond', 'emerald'].includes(String(member.rank || '').toLowerCase()))
             .map(member => ({ username: member.username || member.uuid, rank: member.rank }))
           reply(`Force promotion check started for ${members.length} guild members.`)
           await checkGuildPromotions(members, discord, minecraft, api, true)
@@ -158,12 +158,20 @@ async function checkGuildPromotions(members, discordClient, minecraftAdapter, ap
         const message = promotionMessage(ranks, data.weeklyGexp)
         minecraftAdapter.sendGuild(`${target}: ${message}`)
         await discordClient?.sendDebugMessage(`${target} [${rankName}] — ${message}`)
-      } else if (rankName.toLowerCase() === 'ruby' && data.weeklyGexp < 250000) {
-        const message = `Ruby GEXP below 250k: ${target} — Weekly GEXP: ${data.weeklyGexp.toLocaleString('en-US')} — Suggested: /g demote ${target}`
+      } else if (rankName.toLowerCase() === 'emerald' && data.weeklyGexp < 250000) {
+        const message = `Emerald GEXP below 250k: ${target} — Weekly GEXP: ${data.weeklyGexp.toLocaleString('en-US')} — Suggested: /g demote ${target}`
         if (minecraftAdapter.sendCommand(`/g demote ${target}`)) {
-          await discordClient?.sendDebugMessage(`Auto-demoted ${target} from Ruby — Weekly GEXP: ${data.weeklyGexp.toLocaleString('en-US')}`)
+          await discordClient?.sendDebugMessage(`Auto-demoted ${target} from Emerald — Weekly GEXP: ${data.weeklyGexp.toLocaleString('en-US')}`)
         } else {
           await discordClient?.sendDebugMessage(message)
+        }
+      } else if (rankName.toLowerCase() === 'diamond' && data.weeklyGexp < 150000) {
+        if (minecraftAdapter.sendCommand(`/g demote ${target}`)) {
+          await discordClient?.sendDebugMessage(`Auto-demoted ${target} from Diamond — Weekly GEXP: ${data.weeklyGexp.toLocaleString('en-US')}`)
+        }
+      } else if (rankName.toLowerCase() === 'gold' && data.weeklyGexp < 75000) {
+        if (minecraftAdapter.sendCommand(`/g demote ${target}`)) {
+          await discordClient?.sendDebugMessage(`Auto-demoted ${target} from Gold — Weekly GEXP: ${data.weeklyGexp.toLocaleString('en-US')}`)
         }
       } else if (force) {
         await discordClient?.sendDebugMessage(`${target} [${rankName}] — Weekly GEXP: ${data.weeklyGexp.toLocaleString('en-US')} — no promotion due`)
@@ -190,7 +198,7 @@ function startAutoPromotionLoop() {
       api.guildId = guildId
       const response = await api.getGuild()
       const members = (response.guild?.members || [])
-        .filter(member => ['coal', 'iron', 'diamond', 'ruby'].includes(String(member.rank || '').toLowerCase()))
+        .filter(member => ['iron', 'gold', 'diamond', 'emerald'].includes(String(member.rank || '').toLowerCase()))
         .map(member => ({ username: member.username || member.uuid, rank: member.rank }))
       await discord?.sendDebugMessage(`Automatic promotion scan started for ${members.length} guild members`)
       await checkGuildPromotions(members, discord, minecraft, api, false)

@@ -35,13 +35,13 @@ function isStaffPrefix(prefix) {
 }
 function promotionPlan(rank, weeklyGexp) {
   const rawRank = String(rank || '').trim().toLowerCase()
-  const current = { c: 'coal', i: 'iron', d: 'diamond', r: 'ruby' }[rawRank.replace(/[\[\]]/g, '')] || rawRank
+  const current = { i: 'iron', ii: 'gold', iii: 'diamond', iv: 'emerald', iron: 'iron', gold: 'gold', diamond: 'diamond', emerald: 'emerald' }[rawRank.replace(/[\[\]]/g, '')] || rawRank
   const gexp = Number(weeklyGexp)
   if (!Number.isFinite(gexp)) return []
   const thresholds = {
-    coal: [['Iron', 50000], ['Diamond', 125000], ['Ruby', 250000]],
-    iron: [['Diamond', 125000], ['Ruby', 250000]],
-    diamond: [['Ruby', 250000]]
+    iron: [['Gold', 75000], ['Diamond', 150000], ['Emerald', 250000]],
+    gold: [['Diamond', 150000], ['Emerald', 250000]],
+    diamond: [['Emerald', 250000]]
   }
   return (thresholds[current] || []).filter(([, threshold]) => gexp >= threshold).map(([name]) => name)
 }
@@ -66,7 +66,7 @@ async function executeCommand(parsed, sender, api, urchin) {
   if (parsed.command === 'help') return HELP
   if (parsed.command === 'unknown') return 'Unknown command. Use !help.'
   if (parsed.command === 'top') return 'Leaderboards are unavailable: the public API does not provide a guild chat leaderboard source.'
-  if (parsed.command === 'ranks') return 'Guild ranks: Iron 50k+ Weekly GEXP, Diamond 125k, Ruby 250k+'
+  if (parsed.command === 'ranks') return 'Guild ranks: Iron 0 GEXP, Gold 75k+, Diamond 150k+, Emerald 250k+'
   if (parsed.command === 'tags') {
     if (!urchin) return 'Urchin tag lookup is not configured.'
     return urchin.formatTags(await urchin.getTags(parsed.args[0] || sender))

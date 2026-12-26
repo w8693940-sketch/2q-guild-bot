@@ -31,13 +31,13 @@ test('recognizes guild staff and GM prefixes', () => {
   assert.equal(isStaffPrefix('[MVP++]'), false)
 })
 test('plans sequential guild promotions from weekly GEXP', () => {
-  assert.deepEqual(promotionPlan('Coal', 49999), [])
-  assert.deepEqual(promotionPlan('Coal', 50000), ['Iron'])
-  assert.deepEqual(promotionPlan('Coal', 125000), ['Iron', 'Diamond'])
-  assert.deepEqual(promotionPlan('Iron', 250000), ['Diamond', 'Ruby'])
-  assert.deepEqual(promotionPlan('Diamond', 250000), ['Ruby'])
-  assert.deepEqual(promotionPlan('[C]', 130000), ['Iron', 'Diamond'])
-  assert.equal(promotionMessage(['Diamond', 'Ruby'], 193888), 'Promoted to Ruby, Weekly GEXP: 193,888')
+  assert.deepEqual(promotionPlan('Iron', 74999), [])
+  assert.deepEqual(promotionPlan('Iron', 75000), ['Gold'])
+  assert.deepEqual(promotionPlan('Iron', 150000), ['Gold', 'Diamond'])
+  assert.deepEqual(promotionPlan('Gold', 250000), ['Diamond', 'Emerald'])
+  assert.deepEqual(promotionPlan('Diamond', 250000), ['Emerald'])
+  assert.deepEqual(promotionPlan('[I]', 150000), ['Gold', 'Diamond'])
+  assert.equal(promotionMessage(['Diamond', 'Emerald'], 193888), 'Promoted to Emerald, Weekly GEXP: 193,888')
 })
 test('cooldowns are per player and command', () => {
   const c = new Cooldowns(5000)
@@ -200,12 +200,12 @@ test('formats SkyBlock networth and stats commands', async () => {
   }
   assert.equal(await executeCommand(parseCommand('!nw Ninja'), 'Sender', api), 'Networth Ninja: NW 279.24B | Unsoulbound 206.16B')
   assert.equal(await executeCommand(parseCommand('!sb Ninja'), 'Sender', api), 'SkyBlock Ninja: SA 54.32 | Cata XP 956.50M | Slayer XP 13.70M | Fairy Souls 267')
-  assert.equal(await executeCommand(parseCommand('!ranks'), 'Sender', api), 'Guild ranks: Iron 50k+ Weekly GEXP, Diamond 125k, Ruby 250k+')
+  assert.equal(await executeCommand(parseCommand('!ranks'), 'Sender', api), 'Guild ranks: Iron 0 GEXP, Gold 75k+, Diamond 150k+, Emerald 250k+')
 })
 test('detects guild chat and only explicit system status', () => {
   assert.deepEqual(parseGuildChat('Guild > Ninja: hello'), { username: 'Ninja', message: 'hello' })
   assert.deepEqual(parseGuildChat('Guild > [MVP++] Ninja: hello'), { username: 'Ninja', message: 'hello' })
-  assert.deepEqual(parseGuildChat('Guild > [VIP] MoeDreamz [C]: bye stridency'), { username: 'MoeDreamz', message: 'bye stridency' })
+  assert.deepEqual(parseGuildChat('Guild > [VIP] MoeDreamz [I]: bye stridency'), { username: 'MoeDreamz', message: 'bye stridency' })
   for (const marker of ['I', 'R', 'GM', 'S', 'D']) assert.deepEqual(parseGuildChat(`Guild > [VIP] MoeDreamz [${marker}]: hello`), { username: 'MoeDreamz', message: 'hello' })
   assert.equal(parseGuildChat('G > Ninja: hello'), null)
   assert.equal(parseOnlineSystemMessage('Guild > Ninja: hi'), null)
@@ -215,11 +215,11 @@ test('detects guild chat and only explicit system status', () => {
 test('includes GM and S suffixes in guild chat prefixes', () => {
   assert.equal(parseGuildChatPrefix('Guild > [MVP++] Ninja [GM]: !say hi'), '[MVP++] [GM]')
   assert.equal(parseGuildChatPrefix('Guild > [VIP] Ninja [S]: !say hi'), '[VIP] [S]')
-  assert.equal(parseGuildChatPrefix('Guild > [VIP] Ninja [C]: !say hi'), '[VIP]')
+  assert.equal(parseGuildChatPrefix('Guild > [VIP] Ninja [I]: !say hi'), '[VIP]')
 })
 test('parses guild member rank and seven-day GEXP', () => {
   assert.deepEqual(parseGuildMemberData([
-    'Rank: Coal',
+    'Rank: Iron',
     'Guild Exp Contributions:',
     'Today: 10,000 Guild Experience',
     'Dec 24 2026: 20,000 Guild Experience',
@@ -229,20 +229,20 @@ test('parses guild member rank and seven-day GEXP', () => {
     'Dec 20 2026: 60,000 Guild Experience',
     'Dec 19 2026: 70,000 Guild Experience',
     'Dec 18 2026: 80,000 Guild Experience'
-  ]), { rank: 'Coal', weeklyGexp: 280000 })
+  ]), { rank: 'Iron', weeklyGexp: 280000 })
 })
 test('parses guild list rank markers', () => {
   assert.deepEqual(parseGuildList([
     'Guild List',
-    '[MVP++] snowflake52 [C]',
-    '[VIP] Ninja [I]',
-    '[MVP+] Moe [D]',
-    '[MVP++] Alex [R]'
+    '[MVP++] snowflake52 [I]',
+    '[VIP] Ninja [II]',
+    '[MVP+] Moe [III]',
+    '[MVP++] Alex [IV]'
   ]), [
-    { username: 'snowflake52', rank: 'Coal' },
-    { username: 'Ninja', rank: 'Iron' },
+    { username: 'snowflake52', rank: 'Iron' },
+    { username: 'Ninja', rank: 'Gold' },
     { username: 'Moe', rank: 'Diamond' },
-    { username: 'Alex', rank: 'Ruby' }
+    { username: 'Alex', rank: 'Emerald' }
   ])
 })
 test('parses direct messages and routes commands through /r', async () => {

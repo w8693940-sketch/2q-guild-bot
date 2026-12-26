@@ -33,9 +33,9 @@ function parseGuildList(lines) {
   const members = []
   for (const line of lines) {
     const clean = stripFormatting(line).replace(/^Guild\s*>\s*/i, '')
-    const match = clean.match(/^(?:\[[^\]]+\]\s*)*([A-Za-z0-9_]{1,16})\s+\[(C|I|D|R)\]$/i)
+    const match = clean.match(/^(?:\[[^\]]+\]\s*)*([A-Za-z0-9_]{1,16})\s+\[(I|II|III|IV)\]$/i)
     if (!match) continue
-    const rank = { C: 'Coal', I: 'Iron', D: 'Diamond', R: 'Ruby' }[match[2].toUpperCase()]
+    const rank = { I: 'Iron', II: 'Gold', III: 'Diamond', IV: 'Emerald' }[match[2].toUpperCase()]
     if (!members.some(member => member.username.toLowerCase() === match[1].toLowerCase())) {
       members.push({ username: match[1], rank })
     }

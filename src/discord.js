@@ -304,7 +304,7 @@ async function assignGuildRankRole(client, guildId, userId, guildRank, config) {
     const guild = await client.guilds.fetch(guildId)
     const me = await guild.members.fetchMe()
     const member = await guild.members.fetch(userId)
-    const mappedRoleIds = Object.values(config.guildRankRoleIds)
+    const mappedRoleIds = Object.values(config.guildRankRoleIds).filter(Boolean)
     if (!guildRank) {
       const removeIds = mappedRoleIds.filter(id => member.roles.cache.has(id))
       if (removeIds.length) await member.roles.remove(removeIds, 'Minecraft guild rank synchronization')
@@ -315,7 +315,7 @@ async function assignGuildRankRole(client, guildId, userId, guildRank, config) {
     const role = await guild.roles.fetch(roleId)
     if (!role) return `The account is linked, but the Discord role for **${guildRank}** was not found.`
     if (!me.permissions.has(PermissionsBitField.Flags.ManageRoles) || me.roles.highest.comparePositionTo(role) <= 0) return 'The account is linked, but the bot needs **Manage Roles** and its top role must be above the guild rank roles.'
-    const removeIds = mappedRoleIds.filter(id => id !== roleId && member.roles.cache.has(id))
+    const removeIds = mappedRoleIds.filter(id => id && id !== roleId && member.roles.cache.has(id))
     if (removeIds.length) await member.roles.remove(removeIds, 'Minecraft guild-chat account verification')
     if (!member.roles.cache.has(roleId)) await member.roles.add(roleId, 'Minecraft guild-chat account verification')
     return ''
