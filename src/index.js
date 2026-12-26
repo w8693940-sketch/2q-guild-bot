@@ -35,7 +35,15 @@ if (config.minecraftEnabled && config.minecraftUsername) {
       if (parsed.command === 'force_promote') {
         if (!isStaffPrefix(prefix)) return reply('Only guild staff or GM can use !forcepromote.')
         try {
-          const members = await minecraft.requestGuildList()
+          if (!api.guildId) {
+            const profile = await api.getVerificationData(config.minecraftUsername)
+            api.guildId = profile.guildId
+          }
+          if (!api.guildId) return reply('Could not resolve the guild ID.')
+          const response = await api.getGuild()
+          const members = (response.guild?.members || [])
+            .filter(member => ['coal', 'iron', 'diamond', 'ruby'].includes(String(member.rank || '').toLowerCase()))
+            .map(member => ({ username: member.username || member.uuid, rank: member.rank }))
           reply(`Force promotion check started for ${members.length} guild members.`)
           await checkGuildPromotions(members, discord, minecraft, api, true)
           return reply('Force promotion check complete.')
@@ -144,7 +152,7 @@ async function checkGuildPromotions(members, discordClient, minecraftAdapter, ap
       const rankName = String(data.rank || '').trim()
       if (ranks.length) {
         for (const rank of ranks) {
-          if (!minecraftAdapter.sendCommand(`/g promote ${member.username}`)) break
+          if (!minecraftAdapter.sendCommand(`/g promote ${target}`)) break
           await new Promise(resolve => setTimeout(resolve, 1500))
         }
         const message = promotionMessage(ranks, data.weeklyGexp)

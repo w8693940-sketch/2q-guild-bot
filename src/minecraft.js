@@ -3,13 +3,13 @@ const fs = require('node:fs')
 const { EventEmitter } = require('node:events')
 const logger = require('./logger')
 const { parseCommand } = require('./commands')
-const { parseGuildChat, parseGuildChatPrefix, parseDirectMessage, parseGuildMemberData, parseGuildList, parseOnlineSystemMessage } = require('./notifications')
+const { parseGuildChat, parseGuildChatPrefix, parseDirectMessage, parseGuildMemberData, parseOnlineSystemMessage } = require('./notifications')
 const { cleanChat } = require('./format')
 const { readAuthSettings } = require('./minecraft-auth-cache')
 const { hydrateAuthCache, persistAuthCache } = require('./auth-cache-store')
 
 class MinecraftAdapter extends EventEmitter {
-  constructor(config, handlers) { super(); this.config = config; this.handlers = handlers; this.bot = null; this.connected = false; this.stopping = false; this.retry = 0; this.timer = null; this.lastBotMessages = new Set(); this.pendingGuildOnline = null; this.pendingGuildMember = null; this.pendingGuildList = null; this.lobbyAdInterval = null; this.lobbyAdTimeout = null; this.authSyncTimer = null; this.recentJoinRequests = new Map(); this.recruitmentAdIndex = 0 }
+  constructor(config, handlers) { super(); this.config = config; this.handlers = handlers; this.bot = null; this.connected = false; this.stopping = false; this.retry = 0; this.timer = null; this.lastBotMessages = new Set(); this.pendingGuildOnline = null; this.pendingGuildMember = null; this.lobbyAdInterval = null; this.lobbyAdTimeout = null; this.authSyncTimer = null; this.recentJoinRequests = new Map(); this.recruitmentAdIndex = 0 }
   start() { this.stopping = false; this.connect().catch(error => this.scheduleReconnect(error)) }
   async connect() {
     if (this.stopping) return
@@ -60,7 +60,6 @@ class MinecraftAdapter extends EventEmitter {
   async onMessage(message) {
     this.pendingGuildOnline?.capture(message)
     this.pendingGuildMember?.capture(message)
-    this.pendingGuildList?.capture(message)
     if (/you cannot say the same message twice!?/i.test(cleanChat(message, 180))) {
       this.resendLastMessage()
       return
@@ -237,7 +236,6 @@ class MinecraftAdapter extends EventEmitter {
   requestGuildMember(name) {
     if (!this.connected || !this.bot) return Promise.reject(new Error('Minecraft is not connected'))
     if (this.pendingGuildMember) return Promise.reject(new Error('A guild member lookup is already running'))
-    this.cancelPendingGuildList()
     const username = String(name || '').trim()
     if (!/^[A-Za-z0-9_]{1,16}$/.test(username)) return Promise.reject(new Error('Enter a valid Minecraft username'))
     return new Promise((resolve, reject) => {
@@ -264,51 +262,6 @@ class MinecraftAdapter extends EventEmitter {
       request.maxTimer = setTimeout(finish, 7000)
       try { this.bot.chat(`/g member ${username}`) } catch (error) { this.pendingGuildMember = null; clearTimeout(request.maxTimer); reject(error) }
     })
-  }
-  requestGuildList() {
-    if (!this.connected || !this.bot) return Promise.reject(new Error('Minecraft is not connected'))
-    if (this.pendingGuildList) return Promise.reject(new Error('A guild list lookup is already running'))
-    this.cancelPendingGuildMember()
-    return new Promise((resolve, reject) => {
-      const request = { lines: [], quietTimer: null, maxTimer: null, done: false, started: false }
-      const finish = () => {
-        if (request.done) return
-        request.done = true
-        clearTimeout(request.quietTimer); clearTimeout(request.maxTimer)
-        if (this.pendingGuildList === request) this.pendingGuildList = null
-        const members = parseGuildList(request.lines)
-        if (members.length) resolve(members)
-        else reject(new Error('Hypixel did not return a guild list. Try again in a moment.'))
-      }
-      request.capture = line => {
-        if (request.done) return
-        const clean = stripFormatting(line)
-        if (!request.started && !/guild list/i.test(clean) && !/\[(C|I|D|R)\]$/i.test(clean)) return
-        request.started = true
-        request.lines.push(clean)
-        clearTimeout(request.quietTimer)
-        request.quietTimer = setTimeout(finish, 900)
-      }
-      this.pendingGuildList = request
-      request.maxTimer = setTimeout(finish, 7000)
-      try { this.bot.chat('/gl') } catch (error) { this.pendingGuildList = null; clearTimeout(request.maxTimer); reject(error) }
-    })
-  }
-  cancelPendingGuildList() {
-    const pending = this.pendingGuildList
-    if (!pending) return
-    pending.done = true
-    clearTimeout(pending.quietTimer)
-    clearTimeout(pending.maxTimer)
-    this.pendingGuildList = null
-  }
-  cancelPendingGuildMember() {
-    const pending = this.pendingGuildMember
-    if (!pending) return
-    pending.done = true
-    clearTimeout(pending.quietTimer)
-    clearTimeout(pending.maxTimer)
-    this.pendingGuildMember = null
   }
   scheduleReconnect(error) {
     if (error) logger.warn('Minecraft connect failed', error)
