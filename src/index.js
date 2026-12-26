@@ -165,7 +165,7 @@ async function checkGuildPromotions(members, discordClient, minecraftAdapter, ap
         } else {
           await discordClient?.sendDebugMessage(message)
         }
-      } else if (rankName.toLowerCase() === 'diamond' && data.weeklyGexp < 150000) {
+      } else if (rankName.toLowerCase() === 'diamond' && data.weeklyGexp < 125000) {
         if (minecraftAdapter.sendCommand(`/g demote ${target}`)) {
           await discordClient?.sendDebugMessage(`Auto-demoted ${target} from Diamond — Weekly GEXP: ${data.weeklyGexp.toLocaleString('en-US')}`)
         }

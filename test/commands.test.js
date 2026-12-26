@@ -33,7 +33,7 @@ test('recognizes guild staff and GM prefixes', () => {
 test('plans sequential guild promotions from weekly GEXP', () => {
   assert.deepEqual(promotionPlan('Iron', 74999), [])
   assert.deepEqual(promotionPlan('Iron', 75000), ['Gold'])
-  assert.deepEqual(promotionPlan('Iron', 150000), ['Gold', 'Diamond'])
+  assert.deepEqual(promotionPlan('Iron', 125000), ['Gold', 'Diamond'])
   assert.deepEqual(promotionPlan('Gold', 250000), ['Diamond', 'Emerald'])
   assert.deepEqual(promotionPlan('Diamond', 250000), ['Emerald'])
   assert.deepEqual(promotionPlan('[I]', 150000), ['Gold', 'Diamond'])
@@ -200,7 +200,7 @@ test('formats SkyBlock networth and stats commands', async () => {
   }
   assert.equal(await executeCommand(parseCommand('!nw Ninja'), 'Sender', api), 'Networth Ninja: NW 279.24B | Unsoulbound 206.16B')
   assert.equal(await executeCommand(parseCommand('!sb Ninja'), 'Sender', api), 'SkyBlock Ninja: SA 54.32 | Cata XP 956.50M | Slayer XP 13.70M | Fairy Souls 267')
-  assert.equal(await executeCommand(parseCommand('!ranks'), 'Sender', api), 'Guild ranks: Iron 0 GEXP, Gold 75k+, Diamond 150k+, Emerald 250k+')
+  assert.equal(await executeCommand(parseCommand('!ranks'), 'Sender', api), 'Guild ranks: Iron 0 GEXP, Gold 75k+, Diamond 125k+, Emerald 250k+')
 })
 test('detects guild chat and only explicit system status', () => {
   assert.deepEqual(parseGuildChat('Guild > Ninja: hello'), { username: 'Ninja', message: 'hello' })
