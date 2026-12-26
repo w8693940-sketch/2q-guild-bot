@@ -1,14 +1,14 @@
 const path = require('node:path')
 const { createCanvas, GlobalFonts, loadImage } = require('@napi-rs/canvas')
 
-const fontPath = path.resolve(__dirname, '..', 'fonts', 'Minecraft.otf')
-if (!GlobalFonts.registerFromPath(fontPath, 'Minecraft')) {
-  throw new Error(`Could not register the licensed Minecraft-inspired font at ${fontPath}`)
+const fontPath = path.resolve(__dirname, '..', 'fonts', 'Minecraft-Reference.woff')
+if (!GlobalFonts.registerFromPath(fontPath, 'MinecraftReference')) {
+  throw new Error(`Could not register the reference Minecraft font at ${fontPath}`)
 }
 
 const BEDWARS_WIDTH = 2400
 const skinRenderCache = new Map()
-const FONT = 'Minecraft'
+const FONT = 'MinecraftReference'
 const CARD_THEMES = {
   midnight: { label: 'Midnight', backgroundTop: '#101522', backgroundBottom: '#1b1424', glow: '#415b8b', panel: 'rgba(7, 10, 18, 0.78)', panelBorder: 'rgba(154, 177, 220, 0.22)', tile: 'rgba(8, 11, 18, 0.75)', labelColor: '#c4cbd7', progressTrack: '#303b50', progressFill: '#9bafea' },
   aurora: { label: 'Aurora', backgroundTop: '#0b1a20', backgroundBottom: '#102d32', glow: '#238c7c', panel: 'rgba(4, 17, 20, 0.78)', panelBorder: 'rgba(100, 225, 190, 0.24)', tile: 'rgba(5, 20, 22, 0.75)', labelColor: '#b5d5d0', progressTrack: '#28504f', progressFill: '#57e1bd' },
