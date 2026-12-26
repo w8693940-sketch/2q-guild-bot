@@ -237,6 +237,7 @@ class MinecraftAdapter extends EventEmitter {
   requestGuildMember(name) {
     if (!this.connected || !this.bot) return Promise.reject(new Error('Minecraft is not connected'))
     if (this.pendingGuildMember) return Promise.reject(new Error('A guild member lookup is already running'))
+    this.cancelPendingGuildList()
     const username = String(name || '').trim()
     if (!/^[A-Za-z0-9_]{1,16}$/.test(username)) return Promise.reject(new Error('Enter a valid Minecraft username'))
     return new Promise((resolve, reject) => {
@@ -267,6 +268,7 @@ class MinecraftAdapter extends EventEmitter {
   requestGuildList() {
     if (!this.connected || !this.bot) return Promise.reject(new Error('Minecraft is not connected'))
     if (this.pendingGuildList) return Promise.reject(new Error('A guild list lookup is already running'))
+    this.cancelPendingGuildMember()
     return new Promise((resolve, reject) => {
       const request = { lines: [], quietTimer: null, maxTimer: null, done: false, started: false }
       const finish = () => {
@@ -291,6 +293,22 @@ class MinecraftAdapter extends EventEmitter {
       request.maxTimer = setTimeout(finish, 7000)
       try { this.bot.chat('/gl') } catch (error) { this.pendingGuildList = null; clearTimeout(request.maxTimer); reject(error) }
     })
+  }
+  cancelPendingGuildList() {
+    const pending = this.pendingGuildList
+    if (!pending) return
+    pending.done = true
+    clearTimeout(pending.quietTimer)
+    clearTimeout(pending.maxTimer)
+    this.pendingGuildList = null
+  }
+  cancelPendingGuildMember() {
+    const pending = this.pendingGuildMember
+    if (!pending) return
+    pending.done = true
+    clearTimeout(pending.quietTimer)
+    clearTimeout(pending.maxTimer)
+    this.pendingGuildMember = null
   }
   scheduleReconnect(error) {
     if (error) logger.warn('Minecraft connect failed', error)

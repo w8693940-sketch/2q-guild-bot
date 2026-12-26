@@ -313,6 +313,21 @@ test('minecraft executes staff slash commands', () => {
   assert.equal(adapter.sendCommand('/l bw'), true)
   assert.equal(adapter.lastChat, '/l bw')
 })
+test('member lookup cancels a stale guild list lookup', () => {
+  const adapter = new MinecraftAdapter({ minecraftUsername: 'GuildBot' }, {})
+  adapter.connected = true
+  adapter.bot = { chat: () => {} }
+  const stale = { done: false, quietTimer: setTimeout(() => {}, 1000), maxTimer: setTimeout(() => {}, 1000) }
+  adapter.pendingGuildList = stale
+  adapter.requestGuildMember('Ninja')
+  assert.equal(stale.done, true)
+  assert.equal(adapter.pendingGuildList, null)
+  const current = adapter.pendingGuildMember
+  current.done = true
+  clearTimeout(current.quietTimer)
+  clearTimeout(current.maxTimer)
+  adapter.pendingGuildMember = null
+})
 test('minecraft lobby advertisements can be disabled', () => {
   const adapter = new MinecraftAdapter({ minecraftUsername: 'GuildBot', minecraftLobbyAdsEnabled: false }, {})
   adapter.connected = true
