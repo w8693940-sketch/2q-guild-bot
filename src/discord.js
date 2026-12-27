@@ -304,16 +304,21 @@ async function assignGuildRankRole(client, guildId, userId, guildRank, config) {
     const guild = await client.guilds.fetch(guildId)
     const me = await guild.members.fetchMe()
     const member = await guild.members.fetch(userId)
-    const mappedRoleIds = Object.values(config.guildRankRoleIds).filter(Boolean)
+    const rankRoleNames = ['iron', 'gold', 'diamond', 'emerald']
+    const mappedRoleIds = [...new Set([
+      ...Object.values(config.guildRankRoleIds).filter(Boolean),
+      ...rankRoleNames.map(name => guild.roles.cache.find(role => role.name.trim().toLowerCase() === name)?.id).filter(Boolean)
+    ])]
     if (!guildRank) {
       const removeIds = mappedRoleIds.filter(id => member.roles.cache.has(id))
       if (removeIds.length) await member.roles.remove(removeIds, 'Minecraft guild rank synchronization')
       return ''
     }
-    const roleId = config.guildRankRoleIds[String(guildRank).trim().toLowerCase()]
-    if (!roleId) return `The account is linked, but no Discord role is configured for the **${guildRank}** rank.`
-    const role = await guild.roles.fetch(roleId)
-    if (!role) return `The account is linked, but the Discord role for **${guildRank}** was not found.`
+    const rankKey = String(guildRank).trim().toLowerCase()
+    const configuredRoleId = config.guildRankRoleIds[rankKey]
+    const role = configuredRoleId ? await guild.roles.fetch(configuredRoleId) : guild.roles.cache.find(role => role.name.trim().toLowerCase() === rankKey)
+    const roleId = role?.id
+    if (!roleId || !role) return `The account is linked, but no Discord role is configured or named **${guildRank}**.`
     if (!me.permissions.has(PermissionsBitField.Flags.ManageRoles) || me.roles.highest.comparePositionTo(role) <= 0) return 'The account is linked, but the bot needs **Manage Roles** and its top role must be above the guild rank roles.'
     const removeIds = mappedRoleIds.filter(id => id && id !== roleId && member.roles.cache.has(id))
     if (removeIds.length) await member.roles.remove(removeIds, 'Minecraft guild-chat account verification')
@@ -327,10 +332,23 @@ async function assignGuildRankRole(client, guildId, userId, guildRank, config) {
 
 async function syncVerifiedGuildRanks({ client, api, db, config }) {
   const accounts = await db.all('SELECT discord_user_id, minecraft_username FROM verified_accounts')
+  let guildId = config.guildId
+  if (!guildId) {
+    const profile = await api.getVerificationData(config.minecraftUsername)
+    guildId = profile.guildId
+  }
+  if (!guildId) return
+  api.guildId = guildId
+  const guildResponse = await api.getGuild()
+  const guildRanks = new Map((guildResponse.guild?.members || []).map(member => [
+    String(member.uuid).replaceAll('-', '').toLowerCase(),
+    member.rank
+  ]))
   for (const account of accounts) {
     try {
-      const profile = await api.getVerificationData(account.minecraft_username)
-      await assignGuildRankRole(client, config.discordGuildId, account.discord_user_id, profile.guildRank, config)
+      const resolved = await api.resolveUuid(account.minecraft_username)
+      const rank = guildRanks.get(resolved.uuid.toLowerCase())
+      await assignGuildRankRole(client, config.discordGuildId, account.discord_user_id, rank, config)
     } catch (error) {
       logger.warn(`Could not sync guild rank for Discord user ${account.discord_user_id}`, error)
     }

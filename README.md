@@ -43,6 +43,7 @@ Set these in `.env`:
 | `MINECRAFT_ENABLED` | Set `false` to disable Minecraft |
 | `MINECRAFT_LOBBY_ADS_ENABLED` | Set `false` to disable scheduled guild recruitment messages and lobby switching |
 | `GUILD_ID` | Hypixel guild UUID (API membership snapshot) |
+| `GUILD_ROLE_IRON_ID`, `GUILD_ROLE_GOLD_ID`, `GUILD_ROLE_DIAMOND_ID`, `GUILD_ROLE_EMERALD_ID` | Discord role IDs for guild ranks; roles can also be matched by name (Iron, Gold, Diamond, Emerald) |
 | `PORT` | Health endpoint port, default `3000` |
 | `DATABASE_URL` | Pooled Neon PostgreSQL connection string; preferred for app queries |
 | `DATABASE_URL_UNPOOLED` | Direct Neon PostgreSQL connection string; used for migrations/admin tasks |

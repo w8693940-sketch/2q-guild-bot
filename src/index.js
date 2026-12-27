@@ -66,6 +66,9 @@ if (config.minecraftEnabled && config.minecraftUsername) {
         const target = sender
         try {
           const member = await minecraft.requestGuildMember(target)
+          if (['emerald', 'iv', '[iv]'].includes(String(member.rank || '').trim().toLowerCase())) {
+            return reply('Already at max rank: Emerald')
+          }
           const ranks = promotionPlan(member.rank, member.weeklyGexp)
           if (!ranks.length) return reply(`Weekly GEXP not enough for promotion, Weekly GEXP: ${member.weeklyGexp.toLocaleString('en-US')}`)
           for (const rank of ranks) {
