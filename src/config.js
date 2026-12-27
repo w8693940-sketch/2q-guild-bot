@@ -11,6 +11,7 @@ const config = {
   discordGuildId: process.env.DISCORD_GUILD_ID,
   discordChannelId: process.env.DISCORD_CHANNEL_ID,
   debugChannelId: process.env.DEBUG_CHANNEL_ID || '1586313804801773578',
+  rankSyncDebugChannelId: process.env.RANK_SYNC_DEBUG_CHANNEL_ID || '1586739512023851140',
   verifyChannelId: process.env.VERIFY_CHANNEL_ID || '1585574039785570325',
   guildRankRoleIds: {
     iron: process.env.GUILD_ROLE_IRON_ID || '1585573751507001405',

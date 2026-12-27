@@ -351,14 +351,34 @@ async function syncVerifiedGuildRanks({ client, api, db, config }) {
     String(member.uuid).replaceAll('-', '').toLowerCase(),
     member.rank
   ]))
+  const debugChannel = config.rankSyncDebugChannelId
+    ? await client.channels.fetch(config.rankSyncDebugChannelId).catch(() => null)
+    : null
+  if (debugChannel?.isTextBased()) {
+    await debugChannel.send({ content: `Rank sync started — ${accounts.length} verified account(s)`, allowedMentions: { parse: [] } })
+  }
   for (const account of accounts) {
     try {
       const resolved = await api.resolveUuid(account.minecraft_username)
       const rank = guildRanks.get(resolved.uuid.toLowerCase())
+      let discordName = `<@${account.discord_user_id}>`
+      try {
+        const guild = await client.guilds.fetch(config.discordGuildId)
+        discordName = (await guild.members.fetch(account.discord_user_id)).displayName
+      } catch {}
       await assignGuildRankRole(client, config.discordGuildId, account.discord_user_id, rank, config)
+      if (debugChannel?.isTextBased()) {
+        await debugChannel.send({ content: `${account.minecraft_username} — ${rank || 'No guild rank'} — Discord: ${discordName}`, allowedMentions: { parse: [] } })
+      }
     } catch (error) {
       logger.warn(`Could not sync guild rank for Discord user ${account.discord_user_id}`, error)
+      if (debugChannel?.isTextBased()) {
+        await debugChannel.send({ content: `Sync error — ${account.minecraft_username} — ${error.message}`, allowedMentions: { parse: [] } })
+      }
     }
+  }
+  if (debugChannel?.isTextBased()) {
+    await debugChannel.send({ content: 'Rank sync complete', allowedMentions: { parse: [] } })
   }
 }
 
