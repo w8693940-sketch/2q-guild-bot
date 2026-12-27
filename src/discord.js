@@ -18,6 +18,7 @@ function slashCommands() {
     return c.toJSON()
   })
   commands.push(new SlashCommandBuilder().setName('g').setDescription('Hypixel guild commands').addSubcommand(sub => sub.setName('online').setDescription('List members currently online in the Hypixel guild')).toJSON())
+  commands.push(new SlashCommandBuilder().setName('sync-ranks').setDescription('Administrator: immediately sync verified Discord guild rank roles').toJSON())
   return commands
 }
 async function registerCommands(config) {
@@ -81,6 +82,12 @@ function createDiscord(config, { api, minecraft, status, db }) {
         return interaction.editReply({ embeds: [new EmbedBuilder().setColor(0x43d9a3).setTitle(`guild online · ${players.length}`).setDescription(players.join('  •  ') || 'No guild members are online.')], allowedMentions: { parse: [] } })
       }
       if (name === 'help') return interaction.editReply('Commands: /bedwars, /skywars, /duels, /stats, /level, /tags, /g online, /compare, /top, /themes (boosters and staff), /botstatus. Verify with the button in the verification channel.')
+      if (name === 'sync-ranks') {
+        if (!interaction.memberPermissions?.has('Administrator')) return interaction.editReply('Administrator permission required.')
+        await interaction.editReply('Syncing guild rank roles...')
+        await client.syncGuildRanks()
+        return interaction.editReply('Guild rank roles synced.')
+      }
       if (name === 'botstatus') {
         if (!interaction.memberPermissions?.has('Administrator')) return interaction.editReply('Administrator permission required.')
         const s = status()
