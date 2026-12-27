@@ -19,6 +19,13 @@ function slashCommands() {
   })
   commands.push(new SlashCommandBuilder().setName('g').setDescription('Hypixel guild commands').addSubcommand(sub => sub.setName('online').setDescription('List members currently online in the Hypixel guild')).toJSON())
   commands.push(new SlashCommandBuilder().setName('sync-ranks').setDescription('Administrator: immediately sync verified Discord guild rank roles').toJSON())
+  commands.push(new SlashCommandBuilder().setName('forceverify').setDescription('Administrator: link a Discord user to a Minecraft account')
+    .addUserOption(option => option.setName('discord').setDescription('Discord user').setRequired(true))
+    .addStringOption(option => option.setName('minecraft').setDescription('Minecraft username').setRequired(true).setMaxLength(16)).toJSON())
+  commands.push(new SlashCommandBuilder().setName('unverify').setDescription('Administrator: remove a user verification')
+    .addUserOption(option => option.setName('discord').setDescription('Discord user').setRequired(true)).toJSON())
+  commands.push(new SlashCommandBuilder().setName('reverify').setDescription('Administrator: remove and re-open verification for a Discord user')
+    .addUserOption(option => option.setName('discord').setDescription('Discord user').setRequired(true)).toJSON())
   return commands
 }
 async function registerCommands(config) {
@@ -87,6 +94,38 @@ function createDiscord(config, { api, minecraft, status, db }) {
         await interaction.editReply('Syncing guild rank roles...')
         await client.syncGuildRanks()
         return interaction.editReply('Guild rank roles synced.')
+      }
+      if (name === 'forceverify') {
+        if (!interaction.memberPermissions?.has('Administrator')) return interaction.editReply('Administrator permission required.')
+        const discordUser = interaction.options.getUser('discord')
+        const minecraftName = interaction.options.getString('minecraft')
+        const profile = await api.getVerificationData(minecraftName)
+        await db.run(
+          `INSERT INTO verified_accounts(discord_user_id, minecraft_uuid, minecraft_username, verified_at)
+           VALUES ($1, $2, $3, $4)
+           ON CONFLICT(discord_user_id) DO UPDATE SET minecraft_uuid = excluded.minecraft_uuid, minecraft_username = excluded.minecraft_username, verified_at = excluded.verified_at`,
+          [discordUser.id, profile.uuid, profile.username, Date.now()]
+        )
+        await assignGuildRankRole(client, interaction.guildId, discordUser.id, profile.guildRank, config)
+        return interaction.editReply(`Force-verified **${discordUser.tag}** as **${profile.username}** (${profile.guildRank || 'no guild rank'}).`)
+      }
+      if (name === 'unverify') {
+        if (!interaction.memberPermissions?.has('Administrator')) return interaction.editReply('Administrator permission required.')
+        const discordUser = interaction.options.getUser('discord')
+        await db.run('DELETE FROM verified_accounts WHERE discord_user_id = $1', [discordUser.id])
+        const guild = await interaction.guild.fetch()
+        const member = await guild.members.fetch(discordUser.id)
+        const rankRoleIds = Object.values(config.guildRankRoleIds).filter(Boolean)
+        const removeIds = rankRoleIds.filter(id => member.roles.cache.has(id))
+        if (removeIds.length) await member.roles.remove(removeIds, 'Administrator unverify')
+        return interaction.editReply(`Removed verification for **${discordUser.tag}**.`)
+      }
+      if (name === 'reverify') {
+        if (!interaction.memberPermissions?.has('Administrator')) return interaction.editReply('Administrator permission required.')
+        const discordUser = interaction.options.getUser('discord')
+        await db.run('DELETE FROM verified_accounts WHERE discord_user_id = $1', [discordUser.id])
+        const code = issueVerificationCode(discordUser.id, interaction.guildId, interaction, pendingVerificationCodes, pendingVerificationUsers)
+        return interaction.editReply(`Re-verification started for **${discordUser.tag}**. Verification code: **${code}**`)
       }
       if (name === 'botstatus') {
         if (!interaction.memberPermissions?.has('Administrator')) return interaction.editReply('Administrator permission required.')
