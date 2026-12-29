@@ -88,6 +88,14 @@ test('prefers the live SkyWars level and shows ratios with zero deaths or losses
   }, { uuid: 'abc', username: 'sl6m' })
   assert.equal(formatGame(player, 'skywars'), 'SkyWars sl6m: ★7 | WLR 49.00 | K/D 151.00 | Kills 151 | Wins 49')
 })
+test('prefers SkyWars XP over an inconsistent live level field', () => {
+  const player = normalizePlayer({
+    uuid: 'abc',
+    displayname: 'Fo',
+    stats: { SkyWars: { level: 13, skywars_experience: 125000, wins: 342, losses: 3000, kills: 3986, deaths: 3265 } }
+  }, { uuid: 'abc', username: 'Fo' })
+  assert.equal(formatGame(player, 'skywars'), 'SkyWars Fo: ★18 | WLR 0.11 | K/D 1.22 | Kills 3,986 | Wins 342')
+})
 test('BedWars card includes missing losses and final deaths as zero', () => {
   const player = normalizePlayer({
     uuid: 'abc', displayname: 'Ninja',
