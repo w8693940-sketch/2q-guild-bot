@@ -56,8 +56,8 @@ class HypixelApi {
     const cached = await this.db.get('SELECT payload, expires_at FROM stats_cache WHERE uuid = $1', [resolved.uuid])
     if (cached && cached.expires_at > Date.now()) {
       const payload = JSON.parse(cached.payload)
-      // Ignore old stat rows that predate direct SkyWars levelFormatted support.
-      if (payload.cardDataVersion === 8 && payload.bedwars?.modes && typeof payload.bedwars.available === 'boolean') return payload
+      // Ignore old stat rows that predate decimal-safe SkyWars levelFormatted support.
+      if (payload.cardDataVersion === 9 && payload.bedwars?.modes && typeof payload.bedwars.available === 'boolean') return payload
     }
     if (this.inflight.has(resolved.uuid)) return this.inflight.get(resolved.uuid)
     const work = (async () => {
@@ -152,7 +152,10 @@ function normalizePlayer(player, resolved, guild = null) {
   const bwLevel = Number(bw.Experience || 0) >= 0 ? bedwarsLevel(Number(bw.Experience || 0)) : null
   const bedwarsExperience = numeric(bw.Experience)
   const formattedSwLevel = typeof sw.levelFormatted === 'string'
-    ? Number(String(sw.levelFormatted).replace(/[^\d]/g, ''))
+    ? (() => {
+        const match = String(sw.levelFormatted).replace(/[§][0-9a-fk-or]/gi, '').match(/\d+(?:\.\d+)?/)
+        return match ? Math.floor(Number(match[0])) : null
+      })()
     : null
   const swExperience = numeric(sw.skywars_experience)
     ?? numeric(sw.experience)
@@ -174,7 +177,7 @@ function normalizePlayer(player, resolved, guild = null) {
   const uuid = String(player.uuid || resolved.uuid).replaceAll('-', '')
   const mostPlayedMode = findMostPlayedMode(bw)
   return {
-    cardDataVersion: 8,
+    cardDataVersion: 9,
     uuid,
     username: player.displayname || resolved.username,
     rank: rankName(player),

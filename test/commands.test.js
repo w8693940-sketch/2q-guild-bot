@@ -114,6 +114,14 @@ test('uses the API levelFormatted SkyWars star directly', () => {
   }, { uuid: 'abc', username: 'Espenode' })
   assert.equal(formatGame(player, 'skywars'), 'SkyWars Espenode: ★500 | WLR 1.24 | K/D 6.04 | Kills 575,420 | Wins 114,760')
 })
+test('does not turn decimal levelFormatted stars into huge levels', () => {
+  const player = normalizePlayer({
+    uuid: 'abc',
+    displayname: 'DecimalStar',
+    stats: { SkyWars: { levelFormatted: '§e18.5✫', level: 46, skywars_experience: 0 } }
+  }, { uuid: 'abc', username: 'DecimalStar' })
+  assert.equal(formatGame(player, 'skywars'), 'SkyWars DecimalStar: ★18 | WLR 0.00 | K/D 0.00 | Kills 0 | Wins 0')
+})
 test('BedWars card includes missing losses and final deaths as zero', () => {
   const player = normalizePlayer({
     uuid: 'abc', displayname: 'Ninja',
