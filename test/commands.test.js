@@ -106,6 +106,14 @@ test('supports legacy SkyWars experience key names', () => {
     assert.equal(formatGame(player, 'skywars'), 'SkyWars Fo: ★18 | WLR 0.00 | K/D 0.00 | Kills 0 | Wins 0')
   }
 })
+test('uses the API levelFormatted SkyWars star directly', () => {
+  const player = normalizePlayer({
+    uuid: 'abc',
+    displayname: 'Espenode',
+    stats: { SkyWars: { levelFormatted: '§b500✦', level: 46, skywars_experience: 0, wins: 114760, losses: 92548, kills: 575420, deaths: 95268 } }
+  }, { uuid: 'abc', username: 'Espenode' })
+  assert.equal(formatGame(player, 'skywars'), 'SkyWars Espenode: ★500 | WLR 1.24 | K/D 6.04 | Kills 575,420 | Wins 114,760')
+})
 test('BedWars card includes missing losses and final deaths as zero', () => {
   const player = normalizePlayer({
     uuid: 'abc', displayname: 'Ninja',

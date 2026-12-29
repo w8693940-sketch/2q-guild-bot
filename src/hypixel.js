@@ -56,8 +56,8 @@ class HypixelApi {
     const cached = await this.db.get('SELECT payload, expires_at FROM stats_cache WHERE uuid = $1', [resolved.uuid])
     if (cached && cached.expires_at > Date.now()) {
       const payload = JSON.parse(cached.payload)
-      // Ignore old stat rows that used a potentially stale SkyWars level or missing XP field.
-      if (payload.cardDataVersion === 7 && payload.bedwars?.modes && typeof payload.bedwars.available === 'boolean') return payload
+      // Ignore old stat rows that predate direct SkyWars levelFormatted support.
+      if (payload.cardDataVersion === 8 && payload.bedwars?.modes && typeof payload.bedwars.available === 'boolean') return payload
     }
     if (this.inflight.has(resolved.uuid)) return this.inflight.get(resolved.uuid)
     const work = (async () => {
@@ -151,6 +151,9 @@ function normalizePlayer(player, resolved, guild = null) {
   const bedwarsRatio = (a, b) => a / Math.max(1, b)
   const bwLevel = Number(bw.Experience || 0) >= 0 ? bedwarsLevel(Number(bw.Experience || 0)) : null
   const bedwarsExperience = numeric(bw.Experience)
+  const formattedSwLevel = typeof sw.levelFormatted === 'string'
+    ? Number(String(sw.levelFormatted).replace(/[^\d]/g, ''))
+    : null
   const swExperience = numeric(sw.skywars_experience)
     ?? numeric(sw.experience)
     ?? numeric(sw.SkyWarsExperience)
@@ -160,16 +163,18 @@ function normalizePlayer(player, resolved, guild = null) {
     ?? numeric(sw.skywars_star)
     ?? numeric(sw.star)
     ?? numeric(sw.stars)
-  const swLevel = swExperience != null && swExperience > 0
-    ? skywarsLevel(swExperience)
-    : apiSwLevel != null ? Math.floor(apiSwLevel) : skywarsLevel(swExperience)
+  const swLevel = Number.isFinite(formattedSwLevel) && formattedSwLevel > 0
+    ? formattedSwLevel
+    : swExperience != null && swExperience > 0
+      ? skywarsLevel(swExperience)
+      : apiSwLevel != null ? Math.floor(apiSwLevel) : skywarsLevel(swExperience)
   const bestDuelsWinstreak = numeric(duels.best_overall_winstreak)
     ?? numeric(duels.best_all_modes_winstreak)
     ?? numeric(duels.best_winstreak)
   const uuid = String(player.uuid || resolved.uuid).replaceAll('-', '')
   const mostPlayedMode = findMostPlayedMode(bw)
   return {
-    cardDataVersion: 7,
+    cardDataVersion: 8,
     uuid,
     username: player.displayname || resolved.username,
     rank: rankName(player),
