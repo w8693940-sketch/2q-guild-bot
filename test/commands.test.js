@@ -1,7 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { parseCommand, Cooldowns, executeCommand, isStaffPrefix, promotionPlan, promotionMessage } = require('../src/commands')
-const { normalizePlayer } = require('../src/hypixel')
+const { normalizePlayer, skywarsLevel } = require('../src/hypixel')
 const { formatGame, discordToMinecraft, minecraftToDiscord } = require('../src/format')
 const { parseGuildChat, parseGuildChatPrefix, parseDirectMessage, parseGuildMemberData, parseGuildList, parseOnlineSystemMessage, detectGuildMembership, updateOnlineState, syncGuildMembers } = require('../src/notifications')
 const { MockMinecraftAdapter, MinecraftAdapter } = require('../src/minecraft')
@@ -69,6 +69,16 @@ test('formats SkyWars totals and BedWars mode commands', async () => {
   assert.equal(formatGame(player, 'bedwars', 'fourVsFour'), 'BedWars 4v4 Ninja: FKDR 6.50 | WLR 2.75 | Finals 13 | Wins 11')
   const api = { getPlayer: async () => player }
   assert.equal(await executeCommand(parseCommand('!1s Ninja'), 'Sender', api), 'BedWars 1s Ninja: FKDR 7.00 | WLR 2.50 | Finals 7 | Wins 5')
+})
+test('calculates SkyWars stars from experience when level is missing', () => {
+  assert.equal(skywarsLevel(15000), 12)
+  assert.equal(skywarsLevel(1500000), 36)
+  const player = normalizePlayer({
+    uuid: 'abc',
+    displayname: 'Ninja',
+    stats: { SkyWars: { skywars_experience: 15000, wins: 9, losses: 3, kills: 12, deaths: 4 } }
+  }, { uuid: 'abc', username: 'Ninja' })
+  assert.equal(formatGame(player, 'skywars'), 'SkyWars Ninja: ★12 | WLR 3.00 | K/D 3.00 | Kills 12 | Wins 9')
 })
 test('BedWars card includes missing losses and final deaths as zero', () => {
   const player = normalizePlayer({

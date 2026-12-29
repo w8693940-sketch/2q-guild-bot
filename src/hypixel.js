@@ -56,8 +56,8 @@ class HypixelApi {
     const cached = await this.db.get('SELECT payload, expires_at FROM stats_cache WHERE uuid = $1', [resolved.uuid])
     if (cached && cached.expires_at > Date.now()) {
       const payload = JSON.parse(cached.payload)
-      // Ignore stat rows cached before per-mode BedWars data was added.
-      if (payload.cardDataVersion === 3 && payload.bedwars?.modes && typeof payload.bedwars.available === 'boolean') return payload
+      // Ignore old stat rows that predate SkyWars XP star calculation or per-mode BedWars data.
+      if (payload.cardDataVersion === 4 && payload.bedwars?.modes && typeof payload.bedwars.available === 'boolean') return payload
     }
     if (this.inflight.has(resolved.uuid)) return this.inflight.get(resolved.uuid)
     const work = (async () => {
@@ -151,14 +151,15 @@ function normalizePlayer(player, resolved, guild = null) {
   const bedwarsRatio = (a, b) => a / Math.max(1, b)
   const bwLevel = Number(bw.Experience || 0) >= 0 ? bedwarsLevel(Number(bw.Experience || 0)) : null
   const bedwarsExperience = numeric(bw.Experience)
-  const swLevel = Number(sw.level || 0)
+  const swExperience = numeric(sw.skywars_experience)
+  const swLevel = swExperience != null ? skywarsLevel(swExperience) : numeric(sw.level)
   const bestDuelsWinstreak = numeric(duels.best_overall_winstreak)
     ?? numeric(duels.best_all_modes_winstreak)
     ?? numeric(duels.best_winstreak)
   const uuid = String(player.uuid || resolved.uuid).replaceAll('-', '')
   const mostPlayedMode = findMostPlayedMode(bw)
   return {
-    cardDataVersion: 3,
+    cardDataVersion: 4,
     uuid,
     username: player.displayname || resolved.username,
     rank: rankName(player),
@@ -192,10 +193,10 @@ function normalizePlayer(player, resolved, guild = null) {
       }
     },
     skywars: {
-      level: sw.level == null ? null : swLevel, wins: numeric(sw.wins), losses: numeric(sw.losses),
+      level: swLevel, wins: numeric(sw.wins), losses: numeric(sw.losses),
       winLoss: ratio(numeric(sw.wins), numeric(sw.losses)), kills: numeric(sw.kills), deaths: numeric(sw.deaths),
       kd: ratio(numeric(sw.kills), numeric(sw.deaths)), souls: numeric(sw.souls),
-      apiFields: { level: numeric(sw.level), wins: numeric(sw.wins), losses: numeric(sw.losses), kills: numeric(sw.kills), deaths: numeric(sw.deaths), souls: numeric(sw.souls) }
+      apiFields: { level: swLevel, wins: numeric(sw.wins), losses: numeric(sw.losses), kills: numeric(sw.kills), deaths: numeric(sw.deaths), souls: numeric(sw.souls) }
     },
     duels: {
       wins: numeric(duels.wins), losses: numeric(duels.losses),
@@ -285,10 +286,29 @@ function bedwarsLevel(exp) {
   }
   return level + Math.floor(left / 5000)
 }
+function skywarsLevel(exp) {
+  if (!Number.isFinite(exp) || exp < 0) return null
+  const thresholds = [
+    0, 20, 70, 150, 250, 500, 1000, 2000, 3500, 6000,
+    10000, 15000, 20000, 30000, 50000, 75000, 100000, 125000,
+    150000, 200000, 250000, 300000, 350000, 400000, 450000,
+    500000, 600000, 700000, 800000, 900000, 1000000, 1100000,
+    1200000, 1300000, 1400000, 1500000
+  ]
+  if (exp >= thresholds[thresholds.length - 1]) {
+    return thresholds.length + Math.floor((exp - thresholds[thresholds.length - 1]) / 100000)
+  }
+  let level = 1
+  for (let index = 1; index < thresholds.length; index++) {
+    if (exp < thresholds[index]) break
+    level = index + 1
+  }
+  return level
+}
 function rankName(p) {
   if (p.rank && p.rank !== 'NORMAL') return p.rank
   if (p.monthlyPackageRank === 'SUPERSTAR') return 'MVP++'
   const rank = p.newPackageRank || p.packageRank
   return ({ MVP_PLUS: 'MVP+', MVP: 'MVP', VIP_PLUS: 'VIP+', VIP: 'VIP' })[rank] || 'None'
 }
-module.exports = { HypixelApi, normalizePlayer, bedwarsLevel, rankName }
+module.exports = { HypixelApi, normalizePlayer, bedwarsLevel, skywarsLevel, rankName }
