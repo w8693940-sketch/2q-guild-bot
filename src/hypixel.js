@@ -56,8 +56,8 @@ class HypixelApi {
     const cached = await this.db.get('SELECT payload, expires_at FROM stats_cache WHERE uuid = $1', [resolved.uuid])
     if (cached && cached.expires_at > Date.now()) {
       const payload = JSON.parse(cached.payload)
-      // Ignore old stat rows that predate SkyWars XP star calculation or per-mode BedWars data.
-      if (payload.cardDataVersion === 4 && payload.bedwars?.modes && typeof payload.bedwars.available === 'boolean') return payload
+      // Ignore old stat rows that predate direct SkyWars star and zero-ratio handling.
+      if (payload.cardDataVersion === 5 && payload.bedwars?.modes && typeof payload.bedwars.available === 'boolean') return payload
     }
     if (this.inflight.has(resolved.uuid)) return this.inflight.get(resolved.uuid)
     const work = (async () => {
@@ -147,19 +147,24 @@ function normalizePlayer(player, resolved, guild = null) {
   const hasBedwarsStats = Object.keys(bw).some(key => /(?:wins|losses|kills|deaths|final_kills|final_deaths|beds_broken|beds_lost|games_played)_bedwars$/.test(key))
   const sw = stats.SkyWars || {}
   const duels = stats.Duels || {}
-  const ratio = (a, b) => b > 0 ? a / b : null
+  const ratio = (a, b) => (a ?? 0) / Math.max(1, b ?? 0)
   const bedwarsRatio = (a, b) => a / Math.max(1, b)
   const bwLevel = Number(bw.Experience || 0) >= 0 ? bedwarsLevel(Number(bw.Experience || 0)) : null
   const bedwarsExperience = numeric(bw.Experience)
   const swExperience = numeric(sw.skywars_experience)
-  const swLevel = swExperience != null ? skywarsLevel(swExperience) : numeric(sw.level)
+  const apiSwLevel = numeric(sw.level)
+    ?? numeric(sw.skywars_level)
+    ?? numeric(sw.skywars_star)
+    ?? numeric(sw.star)
+    ?? numeric(sw.stars)
+  const swLevel = apiSwLevel != null ? Math.floor(apiSwLevel) : skywarsLevel(swExperience)
   const bestDuelsWinstreak = numeric(duels.best_overall_winstreak)
     ?? numeric(duels.best_all_modes_winstreak)
     ?? numeric(duels.best_winstreak)
   const uuid = String(player.uuid || resolved.uuid).replaceAll('-', '')
   const mostPlayedMode = findMostPlayedMode(bw)
   return {
-    cardDataVersion: 4,
+    cardDataVersion: 5,
     uuid,
     username: player.displayname || resolved.username,
     rank: rankName(player),
@@ -193,10 +198,10 @@ function normalizePlayer(player, resolved, guild = null) {
       }
     },
     skywars: {
-      level: swLevel, wins: numeric(sw.wins), losses: numeric(sw.losses),
-      winLoss: ratio(numeric(sw.wins), numeric(sw.losses)), kills: numeric(sw.kills), deaths: numeric(sw.deaths),
-      kd: ratio(numeric(sw.kills), numeric(sw.deaths)), souls: numeric(sw.souls),
-      apiFields: { level: swLevel, wins: numeric(sw.wins), losses: numeric(sw.losses), kills: numeric(sw.kills), deaths: numeric(sw.deaths), souls: numeric(sw.souls) }
+      level: swLevel, wins: numeric(sw.wins) ?? 0, losses: numeric(sw.losses) ?? 0,
+      winLoss: ratio(numeric(sw.wins) ?? 0, numeric(sw.losses) ?? 0), kills: numeric(sw.kills) ?? 0, deaths: numeric(sw.deaths) ?? 0,
+      kd: ratio(numeric(sw.kills) ?? 0, numeric(sw.deaths) ?? 0), souls: numeric(sw.souls) ?? 0,
+      apiFields: { level: swLevel, wins: numeric(sw.wins) ?? 0, losses: numeric(sw.losses) ?? 0, kills: numeric(sw.kills) ?? 0, deaths: numeric(sw.deaths) ?? 0, souls: numeric(sw.souls) ?? 0 }
     },
     duels: {
       wins: numeric(duels.wins), losses: numeric(duels.losses),

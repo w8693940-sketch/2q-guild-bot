@@ -80,6 +80,14 @@ test('calculates SkyWars stars from experience when level is missing', () => {
   }, { uuid: 'abc', username: 'Ninja' })
   assert.equal(formatGame(player, 'skywars'), 'SkyWars Ninja: ★12 | WLR 3.00 | K/D 3.00 | Kills 12 | Wins 9')
 })
+test('prefers the live SkyWars level and shows ratios with zero deaths or losses', () => {
+  const player = normalizePlayer({
+    uuid: 'abc',
+    displayname: 'sl6m',
+    stats: { SkyWars: { level: 7.0, skywars_experience: 0, wins: 49, losses: 0, kills: 151, deaths: 0 } }
+  }, { uuid: 'abc', username: 'sl6m' })
+  assert.equal(formatGame(player, 'skywars'), 'SkyWars sl6m: ★7 | WLR 49.00 | K/D 151.00 | Kills 151 | Wins 49')
+})
 test('BedWars card includes missing losses and final deaths as zero', () => {
   const player = normalizePlayer({
     uuid: 'abc', displayname: 'Ninja',
